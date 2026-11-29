@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Untitled Seal Simulator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Patrick+Hand&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="canvas-container"></div>
+
+    <!-- Floating speech bubbles & 2D comic overlays -->
+    <div id="speech-layer"></div>
+
+    <!-- Top-left title & Scene Postcard Switcher -->
+    <header class="hud-top-left">
+      <div class="title-card">
+        <div class="title-row">
+          <span class="seal-icon" aria-hidden="true">🦭</span>
+          <div>
+            <h1>Untitled Seal Simulator</h1>
+            <p class="subtitle" id="scene-subtitle">
+              It is a lovely morning in the bedroom, and you are a very round seal.
+            </p>
+          </div>
+        </div>
+        <div class="scene-tabs" id="scene-tabs" role="tablist" aria-label="Choose scene">
+          <button class="scene-tab active" data-scene="bedroom" role="tab" aria-selected="true">
+            <span>🛏️</span> Bedroom
+          </button>
+          <button class="scene-tab" data-scene="beach" role="tab" aria-selected="false">
+            <span>🏖️</span> Sunny Beach
+          </button>
+          <button class="scene-tab" data-scene="aquarium" role="tab" aria-selected="false">
+            <span>🎪</span> Aquarium Show
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Top-right utility buttons & To-Do notebook -->
+    <aside class="hud-top-right">
+      <div class="top-controls">
+        <button id="btn-coat" class="pill-btn" title="Change seal fur coat (M)">
+          <span class="btn-emoji">🎨</span>
+          <span id="coat-label">Baby Harp</span>
+        </button>
+        <button id="btn-lamp" class="pill-btn" title="Toggle cozy bedside lamp (L)">
+          <span class="btn-emoji">💡</span>
+          <span id="lamp-label">Morning</span>
+        </button>
+        <button id="btn-audio" class="pill-btn" title="Toggle reactive piano & seal sounds">
+          <span id="audio-emoji" class="btn-emoji">🔊</span>
+          <span id="audio-label">Sound On</span>
+        </button>
+        <button id="btn-todo-toggle" class="pill-btn" title="Toggle Seal To-Do List">
+          <span class="btn-emoji">📝</span>
+          <span id="todo-count">0/8</span>
+        </button>
+      </div>
+
+      <div id="todo-card" class="todo-card">
+        <div class="todo-header">
+          <span class="todo-pin"></span>
+          <h2>To-Do (Very Important)</h2>
+        </div>
+        <ul id="todo-list" class="todo-list"></ul>
+      </div>
+    </aside>
+
+    <!-- Context prompt above action dock -->
+    <div id="context-pill" class="context-pill hidden"></div>
+
+    <!-- Bottom interactive animation dock -->
+    <footer class="hud-bottom">
+      <div class="action-dock">
+        <div class="move-hint">
+          <kbd>WASD</kbd><span>Gallumph</span>
+          <kbd>Shift</kbd><span>Slide</span>
+          <kbd>Space</kbd><span>Jump</span>
+        </div>
+        <div class="divider"></div>
+        <div class="action-buttons" id="action-buttons">
+          <button class="act-btn" data-action="bark" title="Honk / Arf! (E)">
+            <span class="act-icon">📣</span>
+            <span class="act-name">Arf!</span>
+            <kbd>E</kbd>
+          </button>
+          <button class="act-btn" data-action="grab" title="Grab / Boop / Drop (F)">
+            <span class="act-icon">🐟</span>
+            <span class="act-name" id="grab-label">Boop</span>
+            <kbd>F</kbd>
+          </button>
+          <button class="act-btn" data-action="bellySlap" title="Iconic Belly Slap (1)">
+            <span class="act-icon">🥁</span>
+            <span class="act-name">Belly Slap</span>
+            <kbd>1</kbd>
+          </button>
+          <button class="act-btn" data-action="clap" title="Happy Flipper Clap (2)">
+            <span class="act-icon">👏</span>
+            <span class="act-name">Clap</span>
+            <kbd>2</kbd>
+          </button>
+          <button class="act-btn" data-action="barrelRoll" title="Chonky Barrel Roll (3)">
+            <span class="act-icon">🌀</span>
+            <span class="act-name">Roll</span>
+            <kbd>3</kbd>
+          </button>
+          <button class="act-btn" data-action="banana" title="Banana Pose (4)">
+            <span class="act-icon">🍌</span>
+            <span class="act-name">Banana</span>
+            <kbd>4</kbd>
+          </button>
+          <button class="act-btn" data-action="spin" title="Belly Beyblade Spin (5)">
+            <span class="act-icon">💫</span>
+            <span class="act-name">Spin</span>
+            <kbd>5</kbd>
+          </button>
+          <button class="act-btn" data-action="blorb" title="Neckless Blorb Nap (6)">
+            <span class="act-icon">🫧</span>
+            <span class="act-name">Blorb</span>
+            <kbd>6</kbd>
+          </button>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Start / Audio Unlock gentle banner (dismisses automatically on first input) -->
+    <div id="welcome-toast" class="welcome-toast">
+      Click anywhere or press any key to wake up the piano &amp; start sealing around 🦭
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
