@@ -33,6 +33,9 @@ export function makeDynamicTex(
   tex.wrapV = Texture.WRAP_ADDRESSMODE;
   tex.uScale = uScale;
   tex.vScale = vScale;
+  tex.onDisposeObservable.add(() => {
+    if (cache.get(fullKey) === tex) cache.delete(fullKey);
+  });
   cache.set(fullKey, tex);
   return tex;
 }
@@ -151,35 +154,100 @@ export function getStoneWallTex(scene: Scene, u = 4, v = 1): DynamicTexture {
   );
 }
 
-export function getWaterCausticsTex(scene: Scene, u = 18, v = 18): DynamicTexture {
+export function getWaterCausticsTex(scene: Scene, u = 16, v = 16): DynamicTexture {
   return makeDynamicTex(
     scene,
-    'water_caustics',
+    'water_caustics_v2',
     512,
     (ctx, w, h) => {
-      const rand = randGen(707);
-      const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, '#4ec1d4');
-      grad.addColorStop(0.5, '#3aa8c2');
-      grad.addColorStop(1, '#2b8cad');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, w, h);
-      for (let i = 0; i < 60; i++) {
-        ctx.strokeStyle = 'rgba(225,252,255,0.22)';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.ellipse(rand() * w, rand() * h, 22 + rand() * 36, 12 + rand() * 20, rand() * Math.PI, 0, Math.PI * 2);
-        ctx.stroke();
+      // 100% seamlessly tileable painterly turquoise ocean caustics (zero stripes!)
+      const img = ctx.createImageData(w, h);
+      const data = img.data;
+      const tau = Math.PI * 2;
+      for (let y = 0; y < h; y++) {
+        const ny = (y / h) * tau;
+        for (let x = 0; x < w; x++) {
+          const nx = (x / w) * tau;
+          // Periodic overlapping wave interference for soft organic water cells
+          const w1 = Math.sin(nx * 2 + Math.cos(ny * 2)) * 0.5 + 0.5;
+          const w2 = Math.sin(ny * 3 - Math.sin(nx * 2 + ny)) * 0.5 + 0.5;
+          const w3 = Math.cos((nx - ny) * 3 + Math.sin(nx * 2)) * 0.5 + 0.5;
+          const base = (w1 + w2) * 0.5;
+          // Delicate glowing caustic ridge web
+          const ridge = Math.pow(1 - Math.abs(w1 - w2), 5.0) * 0.6 + Math.pow(1 - Math.abs(w2 - w3), 6.0) * 0.45;
+          const foam = Math.max(0, ridge - 0.58) * 1.4;
+
+          const r = 48 + base * 22 + foam * 165;
+          const g = 164 + base * 28 + foam * 85;
+          const b = 196 + base * 24 + foam * 55;
+
+          const idx = (y * w + x) * 4;
+          data[idx] = Math.min(255, r);
+          data[idx + 1] = Math.min(255, g);
+          data[idx + 2] = Math.min(255, b);
+          data[idx + 3] = 255;
+        }
       }
-      ctx.fillStyle = 'rgba(255,255,255,0.32)';
-      for (let i = 0; i < 85; i++) {
-        ctx.beginPath();
-        ctx.ellipse(rand() * w, rand() * h, 6 + rand() * 14, 2.2, 0, 0, Math.PI * 2);
-        ctx.fill();
+      ctx.putImageData(img, 0, 0);
+
+      // Tile-wrapped subtle sunlit water glints
+      const rand = randGen(707);
+      ctx.fillStyle = 'rgba(245, 255, 255, 0.28)';
+      for (let i = 0; i < 40; i++) {
+        const sx = rand() * w;
+        const sy = rand() * h;
+        const rw = 6 + rand() * 14;
+        const rh = 1.8 + rand() * 1.6;
+        for (const ox of [-w, 0, w]) {
+          for (const oy of [-h, 0, h]) {
+            ctx.beginPath();
+            ctx.ellipse(sx + ox, sy + oy, rw, rh, 0, 0, tau);
+            ctx.fill();
+          }
+        }
       }
     },
     u,
     v
+  );
+}
+
+export function getBeachBallTex(scene: Scene): DynamicTexture {
+  return makeDynamicTex(scene, 'beach_ball_stripes', 512, (ctx, w, h) => {
+    const colors = ['#fff9ef', '#e86858', '#fff9ef', '#4fa9c9', '#fff9ef', '#f4c54f'];
+    const sw = w / colors.length;
+    colors.forEach((col, i) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(i * sw, 0, sw + 1, h);
+    });
+    // White pole caps
+    ctx.fillStyle = '#fff9ef';
+    ctx.fillRect(0, 0, w, h * 0.12);
+    ctx.fillRect(0, h * 0.88, w, h * 0.12);
+  });
+}
+
+export function getKnitSweaterTex(scene: Scene, hex: string): DynamicTexture {
+  return makeDynamicTex(
+    scene,
+    `knit_${hex}`,
+    256,
+    (ctx, w, h) => {
+      ctx.fillStyle = hex;
+      ctx.fillRect(0, 0, w, h);
+      // Soft vertical knit ribbing + horizontal cozy stripe accents
+      for (let x = 0; x < w; x += 8) {
+        ctx.fillStyle = 'rgba(255,255,255,0.09)';
+        ctx.fillRect(x, 0, 3, h);
+        ctx.fillStyle = 'rgba(30,20,15,0.08)';
+        ctx.fillRect(x + 4, 0, 2, h);
+      }
+      ctx.fillStyle = 'rgba(255,250,238,0.38)';
+      ctx.fillRect(0, h * 0.68, w, h * 0.08);
+      ctx.fillRect(0, h * 0.8, w, h * 0.04);
+    },
+    2,
+    1
   );
 }
 

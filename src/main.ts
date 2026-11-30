@@ -2,6 +2,7 @@ import './style.css';
 import {
   ArcRotateCamera,
   Color3,
+  DefaultRenderingPipeline,
   DirectionalLight,
   Engine,
   HavokPlugin,
@@ -100,13 +101,16 @@ async function boot(): Promise<void> {
   // =========================================================
   const hemiLight = new HemisphericLight('hemi', new Vector3(0, 1, 0), scene);
   const sunLight = new DirectionalLight('sun', new Vector3(-0.4, -0.85, -0.35).normalize(), scene);
-  sunLight.position = new Vector3(40, 75, 40);
+  sunLight.position = new Vector3(45, 78, 45);
   sunLight.shadowMinZ = 1;
-  sunLight.shadowMaxZ = 180;
+  sunLight.shadowMaxZ = 185;
+  sunLight.shadowOrthoScale = 0.22;
 
   const shadowGen = new ShadowGenerator(2048, sunLight);
-  shadowGen.useBlurExponentialShadowMap = true;
-  shadowGen.blurKernel = 16;
+  shadowGen.usePercentageCloserFiltering = true;
+  shadowGen.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
+  shadowGen.bias = 0.0006;
+  shadowGen.normalBias = 0.025;
 
   const economy = new EconomyManager();
   const audio = new Soundscape();
@@ -155,6 +159,17 @@ async function boot(): Promise<void> {
   camP2.inertia = 0.82;
   camP2.panningSensibility = 0;
   camP2.inputs.removeByType('ArcRotateCameraKeyboardMoveInput');
+
+  // Cozy Storybook Post-Processing Pipeline (FXAA + subtle sunlit bloom + warm contrast!)
+  const pipeline = new DefaultRenderingPipeline('storybook_pipeline', true, scene, [camP1, camP2]);
+  pipeline.fxaaEnabled = true;
+  pipeline.bloomEnabled = true;
+  pipeline.bloomThreshold = 0.94;
+  pipeline.bloomWeight = 0.14;
+  pipeline.bloomKernel = 40;
+  pipeline.imageProcessingEnabled = true;
+  pipeline.imageProcessing.contrast = 1.07;
+  pipeline.imageProcessing.exposure = 1.02;
 
   let splitScreen = false;
   const splitDivider = document.getElementById('split-divider')!;
@@ -1085,6 +1100,37 @@ async function boot(): Promise<void> {
 
     scene.render();
   });
+
+  // Dev inspection hook for camera/district/interior verification
+  (window as unknown as Record<string, unknown>).__sealDebug = {
+    teleport: (x: number, z: number, yaw = 0) => {
+      seal.x = x;
+      seal.z = z;
+      seal.y = Math.max(0.1, getTerrainHeight(x, z));
+      seal.yaw = yaw;
+      cat.x = x - 2.0;
+      cat.z = z;
+      cat.y = Math.max(0.1, getTerrainHeight(x - 2.0, z));
+      cat.yaw = yaw;
+      camP1.target.set(seal.x, seal.y + 0.9, seal.z);
+    },
+    setCamera: (alpha: number, beta: number, radius: number, tx?: number, ty?: number, tz?: number) => {
+      camP1.alpha = alpha;
+      camP1.beta = beta;
+      camP1.radius = radius;
+      if (tx !== undefined && ty !== undefined && tz !== undefined) {
+        camP1.target.set(tx, ty, tz);
+      }
+    },
+    setHour: (h: number) => {
+      tod.hour = h;
+    },
+    enterDoor: (id: DoorPortal['id']) => {
+      const door = harbor.doorways.find((d) => d.id === id);
+      if (door) enterBuilding(door);
+    },
+    exitDoor: () => exitBuilding(),
+  };
 
   window.addEventListener('resize', () => engine.resize());
 }

@@ -1,6 +1,7 @@
 import {
   Color3,
   DynamicTexture,
+  FresnelParameters,
   Mesh,
   MeshBuilder,
   Scene,
@@ -23,10 +24,10 @@ export interface SealCoat {
 }
 
 export const SEAL_COATS: SealCoat[] = [
-  { id: 'harp', name: 'Baby Harp', bodyHex: '#fbf8f3', backHex: '#f1ebe2', bellyHex: '#fffefb', spotHex: null, blushHex: '#f6a2a0', noseHex: '#2c2426' },
-  { id: 'harbor', name: 'Spotted Harbor', bodyHex: '#e6e5e4', backHex: '#cfd2d6', bellyHex: '#faf8f4', spotHex: '#64666e', blushHex: '#f4a1a0', noseHex: '#262328' },
-  { id: 'mochi', name: 'Mochi Milk Tea', bodyHex: '#f1e1cb', backHex: '#e2cba9', bellyHex: '#fff9ef', spotHex: '#b2855e', blushHex: '#f09686', noseHex: '#3b2a22' },
-  { id: 'berry', name: 'Sakura Mochi', bodyHex: '#fceef2', backHex: '#f5dce5', bellyHex: '#fffbfd', spotHex: '#c29eb8', blushHex: '#f589a6', noseHex: '#3d2a37' },
+  { id: 'harp', name: 'Baby Harp', bodyHex: '#f6f2eb', backHex: '#dfe4ea', bellyHex: '#fffdf9', spotHex: '#c6cdd6', blushHex: '#f59aa0', noseHex: '#2c2426' },
+  { id: 'harbor', name: 'Spotted Harbor', bodyHex: '#e2e4e6', backHex: '#c4cbd2', bellyHex: '#faf8f4', spotHex: '#5f646e', blushHex: '#f4a1a0', noseHex: '#262328' },
+  { id: 'mochi', name: 'Mochi Milk Tea', bodyHex: '#f1e1cb', backHex: '#dfc5a1', bellyHex: '#fff9ef', spotHex: '#b2855e', blushHex: '#f09686', noseHex: '#3b2a22' },
+  { id: 'berry', name: 'Sakura Mochi', bodyHex: '#fceef2', backHex: '#f3d4df', bellyHex: '#fffbfd', spotHex: '#c29eb8', blushHex: '#f589a6', noseHex: '#3d2a37' },
 ];
 
 export type SealMode =
@@ -152,26 +153,33 @@ export class SealEntity {
     this.bodyPivot.parent = this.root;
     this.bodyPivot.position.y = 0.38;
 
-    // Velvety plush PBR materials
+    // Velvety plush seal coat material with soft Fresnel rim glow!
     this.bodyMat = new StandardMaterial('seal_body_mat', scene);
-    this.bodyMat.specularColor = new Color3(0.08, 0.08, 0.08);
-    this.bodyMat.roughness = 0.88;
+    this.bodyMat.specularColor = new Color3(0.06, 0.06, 0.06);
+    this.bodyMat.roughness = 0.9;
+    this.bodyMat.emissiveColor = new Color3(0.055, 0.052, 0.05);
+    this.bodyMat.emissiveFresnelParameters = new FresnelParameters();
+    this.bodyMat.emissiveFresnelParameters.bias = 0.55;
+    this.bodyMat.emissiveFresnelParameters.power = 2.4;
+    this.bodyMat.emissiveFresnelParameters.leftColor = new Color3(0.18, 0.17, 0.16);
+    this.bodyMat.emissiveFresnelParameters.rightColor = Color3.Black();
 
     this.muzzleMat = new StandardMaterial('seal_muzzle_mat', scene);
-    this.muzzleMat.specularColor = new Color3(0.06, 0.06, 0.06);
+    this.muzzleMat.specularColor = new Color3(0.04, 0.04, 0.04);
+    this.muzzleMat.emissiveColor = new Color3(0.05, 0.048, 0.045);
 
     this.blushMat = new StandardMaterial('seal_blush_mat', scene);
     this.blushMat.specularColor = Color3.Black();
-    this.blushMat.alpha = 0.45;
+    this.blushMat.alpha = 0.48;
 
     this.noseMat = new StandardMaterial('seal_nose_mat', scene);
-    this.noseMat.specularColor = new Color3(0.7, 0.7, 0.7);
-    this.noseMat.specularPower = 64;
+    this.noseMat.specularColor = new Color3(0.75, 0.75, 0.75);
+    this.noseMat.specularPower = 72;
 
     const eyeMat = new StandardMaterial('seal_eye_mat', scene);
-    eyeMat.diffuseColor = Color3.FromHexString('#121014');
+    eyeMat.diffuseColor = Color3.FromHexString('#121015');
     eyeMat.specularColor = new Color3(1, 1, 1);
-    eyeMat.specularPower = 96;
+    eyeMat.specularPower = 110;
 
     const hlMat = new StandardMaterial('seal_hl_mat', scene);
     hlMat.emissiveColor = Color3.White();
@@ -193,83 +201,99 @@ export class SealEntity {
       return m;
     };
 
-    // 1. Sculpted Smooth Lathe Teardrop Torso (Chubby mochi silhouette!)
+    // 1. Ultra-Smooth Continuous Mochi Teardrop Seal Body (high-res Lathe — NO sphere-snowman seams!)
     const torsoShape = [
-      new Vector3(0.001, -0.64, 0),
-      new Vector3(0.24, -0.52, 0),
-      new Vector3(0.42, -0.26, 0),
-      new Vector3(0.49, 0.0, 0),
-      new Vector3(0.45, 0.28, 0),
-      new Vector3(0.36, 0.48, 0),
-      new Vector3(0.001, 0.56, 0),
+      new Vector3(0.001, -0.78, 0),
+      new Vector3(0.14, -0.74, 0),
+      new Vector3(0.24, -0.62, 0),
+      new Vector3(0.35, -0.44, 0),
+      new Vector3(0.45, -0.22, 0),
+      new Vector3(0.51, 0.02, 0),
+      new Vector3(0.48, 0.24, 0),
+      new Vector3(0.41, 0.42, 0),
+      new Vector3(0.32, 0.56, 0),
+      new Vector3(0.18, 0.64, 0),
+      new Vector3(0.001, 0.67, 0),
     ];
-    const belly = cast(MeshBuilder.CreateLathe('seal_belly', { shape: torsoShape, tessellation: 28 }, scene));
+    const belly = cast(MeshBuilder.CreateLathe('seal_belly', { shape: torsoShape, tessellation: 36 }, scene));
     belly.rotation.x = Math.PI / 2;
-    belly.scaling.set(1.04, 1.0, 0.82);
+    belly.scaling.set(1.04, 1.0, 0.84);
     belly.material = this.bodyMat;
     belly.parent = this.bodyPivot;
 
-    // 2. Plump Chest & Neck Bridge
+    // 2. Smoothly Blended Plush Chest & Neck Bridge (nested cleanly inside silhouette!)
     this.chestPivot = new TransformNode('seal_chest_pivot', scene);
     this.chestPivot.parent = this.bodyPivot;
-    this.chestPivot.position.set(0, 0.05, 0.34);
+    this.chestPivot.position.set(0, 0.04, 0.34);
 
-    const chest = cast(MeshBuilder.CreateSphere('seal_chest', { diameter: 0.72, segments: 20 }, scene));
-    chest.scaling.set(1.02, 0.88, 1.04);
+    const chest = cast(MeshBuilder.CreateSphere('seal_chest', { diameter: 0.72, segments: 24 }, scene));
+    chest.scaling.set(1.02, 0.86, 1.06);
+    chest.position.set(0, -0.02, -0.04);
     chest.material = this.bodyMat;
     chest.parent = this.chestPivot;
 
-    // 3. Sculpted Swept Front Flippers
+    // 3. Organic Swept Front Flippers with Soft Scalloped Paddle Shape!
     const makeFlipper = (side: number): TransformNode => {
       const piv = new TransformNode(`seal_flip_${side}`, scene);
       piv.parent = this.chestPivot;
-      piv.position.set(side * 0.34, -0.1, 0.02);
-      const pad = cast(MeshBuilder.CreateSphere(`seal_flip_mesh_${side}`, { diameter: 0.36, segments: 14 }, scene));
-      pad.scaling.set(1.42, 0.32, 0.82);
-      pad.position.set(side * 0.17, 0, -0.04);
-      pad.rotation.y = side * -0.24;
-      pad.material = this.bodyMat;
-      pad.parent = piv;
+      piv.position.set(side * 0.34, -0.14, 0.02);
+
+      const flipShape = [
+        new Vector3(0.001, 0.0, 0),
+        new Vector3(0.15, 0.05, 0),
+        new Vector3(0.19, 0.2, 0),
+        new Vector3(0.16, 0.36, 0),
+        new Vector3(0.09, 0.48, 0),
+        new Vector3(0.001, 0.52, 0),
+      ];
+      const blade = cast(MeshBuilder.CreateLathe(`seal_flip_mesh_${side}`, { shape: flipShape, tessellation: 18 }, scene));
+      blade.rotation.z = side * -Math.PI / 2;
+      blade.rotation.y = side * -0.45;
+      blade.rotation.x = 0.14;
+      blade.scaling.set(0.86, 1.0, 0.3);
+      blade.position.set(side * 0.02, 0, -0.02);
+      blade.material = this.bodyMat;
+      blade.parent = piv;
       return piv;
     };
     this.leftFlipper = makeFlipper(1);
     this.rightFlipper = makeFlipper(-1);
 
-    // 4. Adorable Round Baby Seal Head + Boba Eyes + Curved Whiskers + :3 Muzzle!
+    // 4. Adorable Round Baby Seal Head + Glossy Boba Eyes + Curved Tube Expressions + :3 Muzzle!
     this.headPivot = new TransformNode('seal_head_pivot', scene);
     this.headPivot.parent = this.chestPivot;
-    this.headPivot.position.set(0, 0.17, 0.24);
+    this.headPivot.position.set(0, 0.14, 0.24);
 
-    const head = cast(MeshBuilder.CreateSphere('seal_head', { diameter: 0.64, segments: 24 }, scene));
-    head.scaling.set(1.08, 0.96, 0.98);
+    const head = cast(MeshBuilder.CreateSphere('seal_head', { diameter: 0.66, segments: 28 }, scene));
+    head.scaling.set(1.12, 0.94, 0.96);
     head.material = this.bodyMat;
     head.parent = this.headPivot;
 
-    // Twin `:3` whisker pads
+    // Plump Twin `:3` Whisker Pads
     const muzzle = new TransformNode('seal_muzzle', scene);
     muzzle.parent = this.headPivot;
-    muzzle.position.set(0, -0.05, 0.24);
+    muzzle.position.set(0, -0.05, 0.25);
 
     for (const side of [-1, 1]) {
-      const pad = cast(MeshBuilder.CreateSphere(`seal_pad_${side}`, { diameter: 0.19, segments: 14 }, scene));
-      pad.scaling.set(1.08, 0.82, 0.72);
-      pad.position.set(side * 0.068, 0, 0.01);
+      const pad = cast(MeshBuilder.CreateSphere(`seal_pad_${side}`, { diameter: 0.2, segments: 16 }, scene));
+      pad.scaling.set(1.1, 0.82, 0.72);
+      pad.position.set(side * 0.072, 0, 0.01);
       pad.material = this.muzzleMat;
       pad.parent = muzzle;
 
       // Delicate curved whiskers via Tube!
       for (let w = 0; w < 3; w++) {
         const wy = (w - 1) * 0.022;
-        const len = 0.14 + (w === 1 ? 0.03 : 0);
+        const len = 0.15 + (w === 1 ? 0.035 : 0);
         const tube = MeshBuilder.CreateTube(
           `seal_whisker_${side}_${w}`,
           {
             path: [
               new Vector3(side * 0.1, wy * 0.4, 0.03),
-              new Vector3(side * (0.1 + len * 0.55), wy + 0.008, 0.04),
-              new Vector3(side * (0.1 + len), wy - 0.018, 0.005),
+              new Vector3(side * (0.1 + len * 0.55), wy + 0.009, 0.042),
+              new Vector3(side * (0.1 + len), wy - 0.02, 0.005),
             ],
-            radius: 0.0038,
+            radius: 0.0036,
             tessellation: 5,
           },
           scene
@@ -280,27 +304,37 @@ export class SealEntity {
     }
 
     // Glossy heart button nose
-    const nose = MeshBuilder.CreateSphere('seal_nose', { diameter: 0.09, segments: 12 }, scene);
-    nose.scaling.set(1.25, 0.85, 0.72);
-    nose.position.set(0, 0.042, 0.072);
+    const nose = MeshBuilder.CreateSphere('seal_nose', { diameter: 0.095, segments: 14 }, scene);
+    nose.scaling.set(1.26, 0.84, 0.7);
+    nose.position.set(0, 0.044, 0.075);
     nose.material = this.noseMat;
     nose.parent = muzzle;
 
-    const noseHl = MeshBuilder.CreateSphere('seal_nose_hl', { diameter: 0.022, segments: 8 }, scene);
-    noseHl.position.set(-0.018, 0.055, 0.1);
+    const noseHl = MeshBuilder.CreateSphere('seal_nose_hl', { diameter: 0.024, segments: 8 }, scene);
+    noseHl.position.set(-0.019, 0.056, 0.104);
     noseHl.material = hlMat;
     noseHl.parent = muzzle;
 
-    // Closed `:3` smile & pop-open `:D` mouth with tiny pink tongue!
+    // Smooth curved `:3` smile via Tube (not flat toruses!) & pop-open `:D` mouth with tiny pink tongue!
     this.mouthClosed = new TransformNode('seal_mouth_closed', scene);
     this.mouthClosed.parent = muzzle;
-    this.mouthClosed.position.set(0, -0.035, 0.07);
+    this.mouthClosed.position.set(0, -0.025, 0.074);
     for (const side of [-1, 1]) {
-      const arc = MeshBuilder.CreateTorus(`seal_smile_${side}`, { diameter: 0.056, thickness: 0.012, tessellation: 12 }, scene);
-      arc.scaling.set(1, 0.55, 0.6);
-      arc.position.set(side * 0.026, 0, 0);
-      arc.material = inkMat;
-      arc.parent = this.mouthClosed;
+      const smile = MeshBuilder.CreateTube(
+        `seal_smile_${side}`,
+        {
+          path: [
+            new Vector3(0, 0.006, 0.004),
+            new Vector3(side * 0.024, -0.018, 0.002),
+            new Vector3(side * 0.054, -0.004, -0.006),
+          ],
+          radius: 0.0062,
+          tessellation: 6,
+        },
+        scene
+      );
+      smile.material = inkMat;
+      smile.parent = this.mouthClosed;
     }
 
     this.mouthOpen = new TransformNode('seal_mouth_open', scene);
@@ -317,7 +351,7 @@ export class SealEntity {
     tongue.parent = this.mouthOpen;
     this.mouthOpen.setEnabled(false);
 
-    // HUGE GLOSSY BOBA EYES + EXPRESSIONS!
+    // HUGE GLOSSY BOBA EYES + REAL CURVED TUBE EXPRESSIONS (ZERO BOXES)!
     this.normalEyes = new TransformNode('seal_eyes_normal', scene);
     this.happyEyes = new TransformNode('seal_eyes_happy', scene);
     this.sleepyEyes = new TransformNode('seal_eyes_sleepy', scene);
@@ -325,69 +359,97 @@ export class SealEntity {
     [this.normalEyes, this.happyEyes, this.sleepyEyes, this.zoomEyes].forEach((n) => (n.parent = this.headPivot));
 
     for (const side of [-1, 1]) {
-      const eyePos = new Vector3(side * 0.155, 0.06, 0.22);
+      const eyePos = new Vector3(side * 0.165, 0.058, 0.228);
 
-      // Eyebrow whisker dot
+      // Cute eyebrow whisker dot
       const brow = MeshBuilder.CreateSphere(`seal_brow_${side}`, { diameter: 0.026, segments: 8 }, scene);
       brow.scaling.set(1.2, 0.7, 0.6);
-      brow.position.set(side * 0.115, 0.155, 0.21);
+      brow.position.set(side * 0.12, 0.16, 0.215);
       brow.material = inkMat;
       brow.parent = this.headPivot;
 
       // Glossy boba eyeball + twin specular catchlights
-      const ball = MeshBuilder.CreateSphere(`seal_eyeball_${side}`, { diameter: 0.145, segments: 16 }, scene);
-      ball.scaling.set(0.98, 1.08, 0.8);
+      const ball = MeshBuilder.CreateSphere(`seal_eyeball_${side}`, { diameter: 0.152, segments: 18 }, scene);
+      ball.scaling.set(0.98, 1.08, 0.78);
       ball.position.copyFrom(eyePos);
       ball.material = eyeMat;
       ball.parent = this.normalEyes;
 
-      const hl1 = MeshBuilder.CreateSphere(`seal_hl1_${side}`, { diameter: 0.05, segments: 8 }, scene);
-      hl1.position.set(eyePos.x - 0.022, eyePos.y + 0.028, eyePos.z + 0.054);
+      const hl1 = MeshBuilder.CreateSphere(`seal_hl1_${side}`, { diameter: 0.054, segments: 10 }, scene);
+      hl1.position.set(eyePos.x - 0.024, eyePos.y + 0.03, eyePos.z + 0.056);
       hl1.material = hlMat;
       hl1.parent = this.normalEyes;
 
-      const hl2 = MeshBuilder.CreateSphere(`seal_hl2_${side}`, { diameter: 0.022, segments: 8 }, scene);
-      hl2.position.set(eyePos.x + 0.022, eyePos.y - 0.022, eyePos.z + 0.056);
+      const hl2 = MeshBuilder.CreateSphere(`seal_hl2_${side}`, { diameter: 0.024, segments: 8 }, scene);
+      hl2.position.set(eyePos.x + 0.024, eyePos.y - 0.024, eyePos.z + 0.058);
       hl2.material = hlMat;
       hl2.parent = this.normalEyes;
 
-      const lid = MeshBuilder.CreateSphere(`seal_lid_${side}`, { diameter: 0.156, slice: 0.5, segments: 12 }, scene);
+      const lid = MeshBuilder.CreateSphere(`seal_lid_${side}`, { diameter: 0.162, slice: 0.5, segments: 14 }, scene);
       lid.position.copyFrom(eyePos);
       lid.rotation.x = -Math.PI * 0.58;
       lid.material = this.bodyMat;
       lid.parent = this.normalEyes;
       this.blinkLids.push(lid);
 
-      // Happy `^ ^` eyes
-      const hArc = MeshBuilder.CreateBox(`seal_happy_${side}`, { width: 0.1, height: 0.024, depth: 0.02 }, scene);
-      hArc.position.set(eyePos.x, eyePos.y + 0.01, eyePos.z + 0.052);
-      hArc.rotation.z = side * -0.22;
+      // Happy `^ ^` curved crescent eyes via Tube!
+      const hArc = MeshBuilder.CreateTube(
+        `seal_happy_${side}`,
+        {
+          path: [
+            new Vector3(eyePos.x - 0.058, eyePos.y - 0.012, eyePos.z + 0.048),
+            new Vector3(eyePos.x, eyePos.y + 0.032, eyePos.z + 0.062),
+            new Vector3(eyePos.x + 0.058, eyePos.y - 0.012, eyePos.z + 0.048),
+          ],
+          radius: 0.012,
+          tessellation: 8,
+          cap: Mesh.CAP_ALL,
+        },
+        scene
+      );
       hArc.material = inkMat;
       hArc.parent = this.happyEyes;
 
-      // Sleepy `u u` eyes
-      const sArc = MeshBuilder.CreateBox(`seal_sleep_${side}`, { width: 0.1, height: 0.022, depth: 0.02 }, scene);
-      sArc.position.set(eyePos.x, eyePos.y - 0.015, eyePos.z + 0.052);
-      sArc.rotation.z = side * 0.18;
+      // Sleepy `u u` curved crescent eyes via Tube!
+      const sArc = MeshBuilder.CreateTube(
+        `seal_sleep_${side}`,
+        {
+          path: [
+            new Vector3(eyePos.x - 0.056, eyePos.y + 0.01, eyePos.z + 0.048),
+            new Vector3(eyePos.x, eyePos.y - 0.026, eyePos.z + 0.062),
+            new Vector3(eyePos.x + 0.056, eyePos.y + 0.01, eyePos.z + 0.048),
+          ],
+          radius: 0.011,
+          tessellation: 8,
+          cap: Mesh.CAP_ALL,
+        },
+        scene
+      );
       sArc.material = inkMat;
       sArc.parent = this.sleepyEyes;
 
-      // Zoomie `> <` eyes
-      const z1 = MeshBuilder.CreateBox(`seal_z1_${side}`, { width: 0.09, height: 0.022, depth: 0.02 }, scene);
-      z1.position.set(eyePos.x, eyePos.y + 0.018, eyePos.z + 0.055);
-      z1.rotation.z = side * -0.45;
-      const z2 = MeshBuilder.CreateBox(`seal_z2_${side}`, { width: 0.09, height: 0.022, depth: 0.02 }, scene);
-      z2.position.set(eyePos.x, eyePos.y - 0.018, eyePos.z + 0.055);
-      z2.rotation.z = side * 0.45;
-      z1.material = inkMat;
-      z2.material = inkMat;
-      z1.parent = this.zoomEyes;
-      z2.parent = this.zoomEyes;
+      // Zoomie `> <` curved chevron eyes via Tube!
+      const zArc = MeshBuilder.CreateTube(
+        `seal_z_${side}`,
+        {
+          path: [
+            new Vector3(eyePos.x + side * 0.048, eyePos.y + 0.036, eyePos.z + 0.048),
+            new Vector3(eyePos.x - side * 0.042, eyePos.y, eyePos.z + 0.062),
+            new Vector3(eyePos.x + side * 0.048, eyePos.y - 0.036, eyePos.z + 0.048),
+          ],
+          radius: 0.011,
+          tessellation: 8,
+          cap: Mesh.CAP_ALL,
+        },
+        scene
+      );
+      zArc.material = inkMat;
+      zArc.parent = this.zoomEyes;
 
       // Soft rosy blush cheek
-      const blush = MeshBuilder.CreateSphere(`seal_blush_${side}`, { diameter: 0.13, segments: 10 }, scene);
-      blush.scaling.set(1.25, 0.62, 0.28);
-      blush.position.set(side * 0.24, -0.032, 0.18);
+      const blush = MeshBuilder.CreateSphere(`seal_blush_${side}`, { diameter: 0.14, segments: 12 }, scene);
+      blush.scaling.set(1.25, 0.62, 0.25);
+      blush.position.set(side * 0.25, -0.034, 0.185);
       blush.rotation.y = side * 0.65;
       blush.material = this.blushMat;
       blush.parent = this.headPivot;
@@ -397,26 +459,35 @@ export class SealEntity {
     this.sleepyEyes.setEnabled(false);
     this.zoomEyes.setEnabled(false);
 
-    // 5. Hips & Twin Sculpted Hind Tail Flukes
+    // 5. Smoothly Tapered Hips & Twin Sculpted Hind Tail Flukes!
     this.hipPivot = new TransformNode('seal_hip_pivot', scene);
     this.hipPivot.parent = this.bodyPivot;
-    this.hipPivot.position.set(0, -0.04, -0.48);
+    this.hipPivot.position.set(0, -0.04, -0.52);
 
-    const hip = cast(MeshBuilder.CreateSphere('seal_hip', { diameter: 0.56, segments: 16 }, scene));
-    hip.scaling.set(0.92, 0.78, 1.15);
-    hip.position.z = -0.06;
+    const hip = cast(MeshBuilder.CreateSphere('seal_hip', { diameter: 0.44, segments: 18 }, scene));
+    hip.scaling.set(0.95, 0.78, 1.25);
+    hip.position.z = -0.08;
     hip.material = this.bodyMat;
     hip.parent = this.hipPivot;
 
     this.tailPivot = new TransformNode('seal_tail_pivot', scene);
     this.tailPivot.parent = this.hipPivot;
-    this.tailPivot.position.set(0, -0.02, -0.28);
+    this.tailPivot.position.set(0, -0.02, -0.26);
 
+    const flukeShape = [
+      new Vector3(0.001, 0, 0),
+      new Vector3(0.11, 0.06, 0),
+      new Vector3(0.14, 0.22, 0),
+      new Vector3(0.13, 0.36, 0),
+      new Vector3(0.07, 0.46, 0),
+      new Vector3(0.001, 0.49, 0),
+    ];
     for (const side of [-1, 1]) {
-      const fluke = cast(MeshBuilder.CreateSphere(`seal_fluke_${side}`, { diameter: 0.34, segments: 14 }, scene));
-      fluke.scaling.set(0.68, 0.24, 1.55);
-      fluke.position.set(side * 0.14, 0, -0.16);
-      fluke.rotation.y = side * 0.38;
+      const fluke = cast(MeshBuilder.CreateLathe(`seal_fluke_${side}`, { shape: flukeShape, tessellation: 16 }, scene));
+      fluke.rotation.x = -Math.PI / 2;
+      fluke.rotation.y = side * 0.32;
+      fluke.scaling.set(0.95, 1.0, 0.32);
+      fluke.position.set(side * 0.05, 0, -0.02);
       fluke.material = this.bodyMat;
       fluke.parent = this.tailPivot;
     }

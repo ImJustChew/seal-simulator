@@ -172,16 +172,16 @@ export function getTerrainHeight(x: number, z: number): number {
   const northMask = smoothstep(14, 28, z);
   h += (peakMount + ridgeShoulder) * northMask;
 
-  // Flatten a gentle snow ski run & Hot Spring terrace along the ski path so skiing feels buttery smooth!
+  // Gentle natural alpine terraces for Hot Spring Inn & Summit Warm Hut (NO sudden trench/cliff!)
   const dInn = Math.hypot(x - 45, z - 55);
-  if (dInn < 11) {
-    const f = smoothstep(11, 5, dInn);
-    h = h * (1 - f) + 18.2 * f;
+  if (dInn < 14) {
+    const f = smoothstep(14, 5.5, dInn) * 0.55;
+    h = h * (1 - f) + 23.2 * f;
   }
   const dSummit = Math.hypot(x - 62, z - 75);
-  if (dSummit < 9) {
-    const f = smoothstep(9, 4, dSummit);
-    h = h * (1 - f) + 29.2 * f;
+  if (dSummit < 13) {
+    const f = smoothstep(13, 5, dSummit) * 0.65;
+    h = h * (1 - f) + 30.2 * f;
   }
 
   // 3) NORTH-WEST HEADLAND CLIFF & HARBOR LIGHTHOUSE BLUFF (x=-56, z=58, elevation +15m!)
@@ -267,13 +267,13 @@ export function getDistrictName(x: number, z: number): string {
  * snow mountain slopes, ice pond, and ALL winding cobblestone/dirt footpaths directly onto the ground!
  */
 function buildTerrainSplatTexture(scene: Scene): DynamicTexture {
-  const size = 1024;
+  const size = 1536;
   const tex = new DynamicTexture('world_terrain_splat', size, scene, true);
   const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
   const img = ctx.createImageData(size, size);
   const data = img.data;
 
-  // Pixel-by-pixel height & biome coloring (fast: 1M pixels takes ~45ms once at boot!)
+  // Pixel-by-pixel height, slope & biome coloring
   for (let py = 0; py < size; py++) {
     // Babylon Ground UVs: py=0 is +Z (North), py=size-1 is -Z (South)
     const vz = 1 - py / (size - 1);
@@ -284,38 +284,48 @@ function buildTerrainSplatTexture(scene: Scene): DynamicTexture {
       const wx = (ux - 0.5) * WORLD_SIZE;
 
       const h = getTerrainHeight(wx, wz);
-      const grain = Math.sin(wx * 1.7) * Math.cos(wz * 1.7) * 6 + Math.sin(wx * 5.3 + wz * 4.1) * 3;
+      const grain = Math.sin(wx * 1.9) * Math.cos(wz * 1.9) * 5 + Math.sin(wx * 5.7 + wz * 4.3) * 2.5;
 
-      let r = 138;
-      let g = 184;
-      let b = 114;
+      let r = 128;
+      let g = 186;
+      let b = 104;
 
-      if (h < 0.05) {
+      if (h < -0.1) {
         // Sandy turquoise seabed
-        r = 188;
-        g = 172;
-        b = 132;
-      } else if (h < 1.35) {
-        // Warm golden shell beach shoreline
-        r = 236;
-        g = 216;
-        b = 172;
+        r = 182;
+        g = 174;
+        b = 138;
+      } else if (h < 0.32) {
+        // Wet shoreline sand + delicate seafoam band right at water's edge!
+        const foam = smoothstep(-0.08, 0.08, h) * (1 - smoothstep(0.12, 0.3, h));
+        r = 212 + foam * 40;
+        g = 194 + foam * 56;
+        b = 152 + foam * 95;
+      } else if (h < 1.6) {
+        // Warm golden shell beach shoreline blending smoothly into meadow grass
+        const grassMix = smoothstep(0.95, 1.6, h);
+        r = 238 * (1 - grassMix) + 132 * grassMix;
+        g = 216 * (1 - grassMix) + 186 * grassMix;
+        b = 166 * (1 - grassMix) + 106 * grassMix;
       } else if (Math.hypot(wx - 16, wz - 18) < 6.4) {
         // Shimmering frozen Ice-Gliding Pond!
-        r = 198;
-        g = 232;
-        b = 246;
-      } else if (h > 6.2 && wx > 2) {
-        // Crisp sunlit Snow Peak alpine snow!
-        const snowBlend = smoothstep(6.2, 10.5, h);
-        r = 138 + (244 - 138) * snowBlend;
-        g = 184 + (248 - 184) * snowBlend;
-        b = 114 + (254 - 114) * snowBlend;
+        const rim = smoothstep(5.0, 6.4, Math.hypot(wx - 16, wz - 18));
+        r = 194 + rim * 48;
+        g = 232 + rim * 18;
+        b = 248;
+      } else if (h > 5.8 && wx > 2) {
+        // Crisp sunlit Snow Peak alpine snow with subtle alpine rock on steep sides
+        const snowBlend = smoothstep(5.8, 10.2, h);
+        const shadowTint = Math.sin(wx * 0.22 - wz * 0.18) * 6;
+        r = 126 + (244 - 126) * snowBlend + shadowTint * snowBlend;
+        g = 182 + (249 - 182) * snowBlend + shadowTint * 0.5 * snowBlend;
+        b = 106 + (255 - 106) * snowBlend;
       } else {
-        // Lush meadow grass with warm pastoral variation
-        r = 134 + Math.sin(wx * 0.11 + wz * 0.09) * 10;
-        g = 182 + Math.cos(wx * 0.08 - wz * 0.12) * 12;
-        b = 112;
+        // Lush sunlit Ghibli meadow grass with soft mottled clover patches
+        const patch = Math.sin(wx * 0.13 + wz * 0.09) * 0.5 + Math.cos(wx * 0.07 - wz * 0.14) * 0.5;
+        r = 122 + patch * 14;
+        g = 182 + patch * 15;
+        b = 100 + patch * 8;
       }
 
       const idx = (py * size + px) * 4;
@@ -333,32 +343,55 @@ function buildTerrainSplatTexture(scene: Scene): DynamicTexture {
     (0.5 - wz / WORLD_SIZE) * size,
   ];
 
-  // Clock Square cobblestone plaza circle
+  // Clock Square cobblestone plaza circle with decorative concentric stone rings!
   const [sqX, sqY] = toPx(0, 1);
-  ctx.fillStyle = '#e7d8c0';
+  const sqR = (12.2 / WORLD_SIZE) * size;
+  ctx.fillStyle = '#c8b396';
   ctx.beginPath();
-  ctx.arc(sqX, sqY, (11.5 / WORLD_SIZE) * size, 0, Math.PI * 2);
+  ctx.arc(sqX, sqY, sqR + 5, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = '#c4b195';
-  ctx.lineWidth = 4;
-  ctx.stroke();
+  ctx.fillStyle = '#ebdcc4';
+  ctx.beginPath();
+  ctx.arc(sqX, sqY, sqR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Concentric cobblestone rings in Clock Square
+  ctx.strokeStyle = 'rgba(155, 134, 108, 0.42)';
+  ctx.lineWidth = 2;
+  for (let rr = sqR * 0.25; rr < sqR; rr += sqR * 0.18) {
+    ctx.beginPath();
+    ctx.arc(sqX, sqY, rr, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  for (let a = 0; a < 16; a++) {
+    const ang = (a / 16) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(sqX + Math.cos(ang) * sqR * 0.22, sqY + Math.sin(ang) * sqR * 0.22);
+    ctx.lineTo(sqX + Math.cos(ang) * sqR, sqY + Math.sin(ang) * sqR);
+    ctx.stroke();
+  }
 
   // Seabreeze Park plaza
   const [pkX, pkY] = toPx(58, -42);
-  ctx.fillStyle = '#dec49e';
+  const pkR = (13.0 / WORLD_SIZE) * size;
+  ctx.fillStyle = '#c8aa82';
   ctx.beginPath();
-  ctx.arc(pkX, pkY, (12.5 / WORLD_SIZE) * size, 0, Math.PI * 2);
+  ctx.arc(pkX, pkY, pkR + 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#e8cfa9';
+  ctx.beginPath();
+  ctx.arc(pkX, pkY, pkR, 0, Math.PI * 2);
   ctx.fill();
 
-  // Draw all winding footpaths with border curbs!
+  // Draw all winding footpaths with border curbs & textured stones!
   for (const path of FOOTPATHS) {
     const pxWidth = (path.width / WORLD_SIZE) * size;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
     // Outer curb edge
-    ctx.strokeStyle = path.kind === 'ski' ? '#d7e8f5' : path.kind === 'dirt' ? '#b89b74' : '#bfa98d';
-    ctx.lineWidth = pxWidth + 4;
+    ctx.strokeStyle = path.kind === 'ski' ? '#cfe4f5' : path.kind === 'dirt' ? '#ae8f67' : '#baa385';
+    ctx.lineWidth = pxWidth + 6;
     ctx.beginPath();
     path.points.forEach(([x, z], i) => {
       const [cx, cy] = toPx(x, z);
@@ -368,9 +401,36 @@ function buildTerrainSplatTexture(scene: Scene): DynamicTexture {
     ctx.stroke();
 
     // Inner footpath pavers / groomed ski snow
-    ctx.strokeStyle = path.kind === 'ski' ? '#f7fbff' : path.kind === 'dirt' ? '#d9c19c' : '#eee0ca';
+    ctx.strokeStyle = path.kind === 'ski' ? '#f7fbff' : path.kind === 'dirt' ? '#dcc49e' : '#f1e3cd';
     ctx.lineWidth = pxWidth;
     ctx.stroke();
+
+    // Subtle cobblestone dashed seam or ski corduroy tracks down the middle!
+    ctx.save();
+    ctx.strokeStyle = path.kind === 'ski' ? 'rgba(176, 210, 236, 0.55)' : 'rgba(165, 142, 114, 0.34)';
+    ctx.lineWidth = path.kind === 'ski' ? 3 : 2;
+    ctx.setLineDash(path.kind === 'ski' ? [14, 8] : [6, 9]);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Scatter tiny colorful meadow wildflowers on grassy areas
+  let seed = 9182;
+  const rnd = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const flowerCols = ['#fff8d6', '#ffd2dc', '#b8e0ff', '#ffe28a'];
+  for (let i = 0; i < 650; i++) {
+    const wx = (rnd() - 0.5) * 160;
+    const wz = -14 + rnd() * 75;
+    if (getSurfaceType(wx, wz) === 'grass') {
+      const [fx, fy] = toPx(wx, wz);
+      ctx.fillStyle = flowerCols[i % flowerCols.length];
+      ctx.beginPath();
+      ctx.arc(fx, fy, 1.8 + rnd() * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   tex.update(true);
@@ -405,8 +465,9 @@ export function buildWorldTerrain(scene: Scene): { terrainMesh: Mesh; physics: P
       const b = a + 1;
       const c = (iz + 1) * stride + ix;
       const d = c + 1;
-      indices.push(a, c, b);
-      indices.push(b, c, d);
+      // Babylon left-handed UP-facing (+Y) front-face winding!
+      indices.push(a, b, c);
+      indices.push(b, d, c);
     }
   }
 
@@ -425,8 +486,8 @@ export function buildWorldTerrain(scene: Scene): { terrainMesh: Mesh; physics: P
 
   const mat = new StandardMaterial('terrain_mat', scene);
   mat.diffuseTexture = buildTerrainSplatTexture(scene);
-  mat.specularColor.set(0.06, 0.06, 0.06);
-  mat.roughness = 0.92;
+  mat.specularColor.set(0.05, 0.05, 0.05);
+  mat.roughness = 0.94;
   terrainMesh.material = mat;
 
   // Real Havok Physics collider on the sculpted 220x220 terrain + ski mountain!

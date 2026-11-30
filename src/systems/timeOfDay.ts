@@ -88,13 +88,13 @@ export class TimeOfDaySystem {
     }
 
     if (isInterior) {
-      this.scene.clearColor = new Color4(0.16, 0.14, 0.13, 1);
+      this.scene.clearColor = new Color4(0.18, 0.15, 0.13, 1);
       this.scene.fogMode = Scene.FOGMODE_NONE;
-      this.sunLight.intensity = 0.85;
-      this.sunLight.diffuse = new Color3(1.0, 0.93, 0.82);
-      this.hemiLight.intensity = 0.78;
+      this.sunLight.intensity = 0.36;
+      this.sunLight.diffuse = new Color3(1.0, 0.94, 0.85);
+      this.hemiLight.intensity = 0.46;
       this.hemiLight.diffuse = new Color3(1.0, 0.96, 0.9);
-      this.hemiLight.groundColor = new Color3(0.55, 0.46, 0.38);
+      this.hemiLight.groundColor = new Color3(0.48, 0.4, 0.34);
       return;
     }
 
@@ -123,7 +123,7 @@ export class TimeOfDaySystem {
 
     this.scene.clearColor = new Color4(finalSky.r, finalSky.g, finalSky.b, 1);
     this.scene.fogColor = finalSky;
-    this.scene.fogDensity = weather === 'Rain' ? 0.0062 : weather === 'Snow' ? 0.0054 : 0.0034;
+    this.scene.fogDensity = weather === 'Rain' ? 0.0046 : weather === 'Snow' ? 0.0042 : 0.0019;
 
     // Sun & hemisphere intensities
     const weatherDim = weather === 'Rain' ? 0.68 : weather === 'Snow' ? 0.82 : 1.0;
@@ -136,16 +136,16 @@ export class TimeOfDaySystem {
       moonCol,
       night
     );
-    this.sunLight.intensity = (0.45 + Math.max(0, sunElev) * 1.15) * weatherDim;
+    this.sunLight.intensity = (0.42 + Math.max(0, sunElev) * 1.05) * weatherDim;
 
     this.hemiLight.diffuse = Color3.Lerp(new Color3(0.95, 0.98, 1.0), new Color3(0.32, 0.4, 0.62), night);
-    this.hemiLight.groundColor = Color3.Lerp(new Color3(0.76, 0.7, 0.6), new Color3(0.18, 0.18, 0.25), night);
-    this.hemiLight.intensity = (0.78 - night * 0.36) * (weather === 'Rain' ? 0.88 : 1.0);
+    this.hemiLight.groundColor = Color3.Lerp(new Color3(0.68, 0.66, 0.56), new Color3(0.18, 0.18, 0.25), night);
+    this.hemiLight.intensity = (0.68 - night * 0.32) * (weather === 'Rain' ? 0.88 : 1.0);
 
     // Automatically glow streetlamps & warm cottage windows as evening arrives!
     const lampStrength = Math.max(0, (night - 0.15) / 0.85);
     for (const light of this.nightLights) {
-      light.intensity = lampStrength * 14.0;
+      light.intensity = lampStrength * 1.45;
     }
     for (const mat of this.windowMats) {
       const e = 0.22 + lampStrength * 0.95;

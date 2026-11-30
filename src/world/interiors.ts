@@ -107,19 +107,26 @@ export function buildDetailedInterior(
   rightWall.material = wallMat;
   rightWall.parent = root;
 
-  // Wainscoting paneling & crown molding along back wall!
+  // Wainscoting paneling & crown molding along back, left & right walls!
   const wainscot = MeshBuilder.CreateBox('int_wain', { width: halfW * 2, height: 1.15, depth: 0.12 }, scene);
   wainscot.position.set(0, 0.58, halfD - 0.04);
   wainscot.material = trimMat;
   wainscot.parent = root;
+
+  for (const sx of [-1, 1]) {
+    const sw = MeshBuilder.CreateBox(`int_swain_${sx}`, { width: 0.12, height: 1.15, depth: halfD * 2 }, scene);
+    sw.position.set(sx * (halfW - 0.04), 0.58, 0);
+    sw.material = trimMat;
+    sw.parent = root;
+  }
 
   const crown = MeshBuilder.CreateBox('int_crown', { width: halfW * 2 + 0.4, height: 0.22, depth: 0.24 }, scene);
   crown.position.set(0, h - 0.12, halfD - 0.05);
   crown.material = trimMat;
   crown.parent = root;
 
-  // Exposed overhead timber ceiling rafters & hanging warm pendant lamps!
-  for (let rx = -4.2; rx <= 4.2; rx += 4.2) {
+  // Exposed overhead timber ceiling rafters (framing the back wall cleanly!) & hanging warm pendant lamps!
+  for (const rx of [-4.4, 4.4]) {
     const beam = MeshBuilder.CreateBox(`raf_${rx}`, { width: 0.26, height: 0.28, depth: halfD * 2 }, scene);
     beam.position.set(rx, h - 0.15, 0);
     beam.material = trimMat;
@@ -133,19 +140,19 @@ export function buildDetailedInterior(
     cord.parent = root;
     const shade = MeshBuilder.CreateCylinder(`ps_${lx}`, { diameterTop: 0.3, diameterBottom: 0.78, height: 0.4 }, scene);
     shade.position.set(lx, h - 1.25, 0.2);
-    shade.material = makePBRMat(scene, `psm_${lx}`, '#f4d382');
+    shade.material = makePBRMat(scene, `psm_${lx}`, '#e8c472');
     shade.parent = root;
     const pl = new PointLight(`ipl_${lx}`, new Vector3(lx, h - 1.45, 0.2), scene);
-    pl.diffuse = Color3.FromHexString('#ffe0a8');
-    pl.intensity = 7.5;
-    pl.range = 18;
+    pl.diffuse = Color3.FromHexString('#ffdca0');
+    pl.intensity = 0.36;
+    pl.range = 15;
     pl.parent = root;
   }
 
   // Two large multi-pane curtained sunlit windows on back wall!
   const skyPaneMat = new StandardMaterial('int_sky_p', scene);
-  skyPaneMat.emissiveColor = Color3.FromHexString('#d6f1ff');
-  skyPaneMat.disableLighting = true;
+  skyPaneMat.diffuseColor = Color3.FromHexString('#b8e4fa');
+  skyPaneMat.emissiveColor = new Color3(0.45, 0.62, 0.72);
   for (const wx of [-3.6, 3.6]) {
     const wf = MeshBuilder.CreateBox(`iwf_${wx}`, { width: 2.4, height: 1.85, depth: 0.14 }, scene);
     wf.position.set(wx, 2.65, halfD - 0.04);
@@ -155,23 +162,56 @@ export function buildDetailedInterior(
     wg.position.set(wx, 2.65, halfD - 0.13);
     wg.material = skyPaneMat;
     wg.parent = root;
+    const mv = MeshBuilder.CreateBox(`iwmv_${wx}`, { width: 0.08, height: 1.62, depth: 0.08 }, scene);
+    mv.position.set(wx, 2.65, halfD - 0.14);
+    mv.material = creamMat;
+    mv.parent = root;
+    const mh = MeshBuilder.CreateBox(`iwmh_${wx}`, { width: 2.14, height: 0.08, depth: 0.08 }, scene);
+    mh.position.set(wx, 2.65, halfD - 0.14);
+    mh.material = creamMat;
+    mh.parent = root;
     for (const cs of [-1, 1]) {
       const curt = MeshBuilder.CreateBox(`ic_${wx}_${cs}`, { width: 0.48, height: 2.15, depth: 0.16 }, scene);
       curt.position.set(wx + cs * 1.15, 2.55, halfD - 0.14);
-      curt.material = makePBRMat(scene, `icm_${wx}_${cs}`, '#f2c96b');
+      curt.material = makePBRMat(scene, `icm_${wx}_${cs}`, door.id === 'sushi' ? '#4a7a82' : '#e6b85c');
       curt.parent = root;
     }
   }
 
-  // Layered woven patterned central rug!
-  const rugA = MeshBuilder.CreateCylinder('rug_a', { diameter: 5.4, height: 0.04, tessellation: 32 }, scene);
-  rugA.position.set(0, 0.02, -0.3);
-  rugA.material = makePBRMat(scene, 'rug_am', door.id === 'sushi' ? '#52888c' : '#e89d82');
+  // Helper: Potted Cozy Houseplant!
+  const addPottedPlant = (px: number, pz: number, idx: number) => {
+    const pot = cast(MeshBuilder.CreateCylinder(`ip_p_${idx}`, { diameterTop: 0.62, diameterBottom: 0.44, height: 0.58, tessellation: 12 }, scene));
+    pot.position.set(px, 0.29, pz);
+    pot.material = makePBRMat(scene, `ip_pm_${idx}`, '#b86c52');
+    pot.parent = root;
+    const gMat = makePBRMat(scene, `ip_lm_${idx}`, '#5e9658');
+    for (let l = 0; l < 5; l++) {
+      const a = (l / 5) * Math.PI * 2;
+      const leaf = MeshBuilder.CreateSphere(`ip_l_${idx}_${l}`, { diameter: 0.48, segments: 8 }, scene);
+      leaf.scaling.set(0.65, 1.45, 0.35);
+      leaf.position.set(px + Math.cos(a) * 0.22, 0.85 + (l % 2) * 0.12, pz + Math.sin(a) * 0.22);
+      leaf.rotation.y = -a;
+      leaf.rotation.z = 0.35;
+      leaf.material = gMat;
+      leaf.parent = root;
+    }
+  };
+  addPottedPlant(-halfW + 0.8, -halfD + 0.9, 0);
+  addPottedPlant(halfW - 0.8, -halfD + 0.9, 1);
+
+  // Layered woven patterned central rug (warm muted storybook colors — ZERO glare!)
+  const rugA = MeshBuilder.CreateCylinder('rug_a', { diameter: 5.2, height: 0.04, tessellation: 32 }, scene);
+  rugA.position.set(0, 0.02, -0.35);
+  rugA.material = makePBRMat(scene, 'rug_am', door.id === 'sushi' ? '#48767d' : '#c9785f');
   rugA.parent = root;
-  const rugB = MeshBuilder.CreateCylinder('rug_b', { diameter: 3.9, height: 0.05, tessellation: 32 }, scene);
-  rugB.position.set(0, 0.025, -0.3);
-  rugB.material = makePBRMat(scene, 'rug_bm', '#fff5e4');
+  const rugB = MeshBuilder.CreateCylinder('rug_b', { diameter: 3.8, height: 0.05, tessellation: 32 }, scene);
+  rugB.position.set(0, 0.025, -0.35);
+  rugB.material = makePBRMat(scene, 'rug_bm', door.id === 'sushi' ? '#87aba8' : '#e6c89e');
   rugB.parent = root;
+  const rugC = MeshBuilder.CreateCylinder('rug_c', { diameter: 2.1, height: 0.055, tessellation: 32 }, scene);
+  rugC.position.set(0, 0.03, -0.35);
+  rugC.material = makePBRMat(scene, 'rug_cm', door.id === 'sushi' ? '#d9b578' : '#7ea186');
+  rugC.parent = root;
 
   // Glowing Exit Doormat at z = -halfD + 0.85!
   const exitZ = -halfD + 0.85;
@@ -194,10 +234,14 @@ export function buildDetailedInterior(
   // VENUE-SPECIFIC DENSE FURNITURE, PROPS & ANIMATED NPCs!
   // =========================================================
   if (door.id === 'cottage') {
-    // Cozy Slatted Bed + Quilted Duvet + 3 Pillows (Back-Right)
+    // Cozy Slatted Bed + Wooden Headboard + Quilted Duvet + Nightstand Lamp (Back-Right)
     const bed = new TransformNode('cot_bed', scene);
     bed.position.set(4.1, 0, 2.8);
     bed.parent = root;
+    const bHead = cast(MeshBuilder.CreateBox('cb_hb', { width: 3.5, height: 1.7, depth: 0.2 }, scene));
+    bHead.position.set(0, 0.85, 1.85);
+    bHead.material = trimMat;
+    bHead.parent = bed;
     const bFr = cast(MeshBuilder.CreateBox('cb_fr', { width: 3.4, height: 0.5, depth: 3.8 }, scene));
     bFr.position.y = 0.35;
     bFr.material = trimMat;
@@ -206,31 +250,55 @@ export function buildDetailedInterior(
     bMat.position.y = 0.72;
     bMat.material = creamMat;
     bMat.parent = bed;
-    const bDuv = cast(MeshBuilder.CreateBox('cb_d', { width: 3.3, height: 0.3, depth: 2.3 }, scene));
-    bDuv.position.set(0, 0.85, -0.55);
-    bDuv.material = makePBRMat(scene, 'cbd_m', '#e87b64');
+    const bDuv = cast(MeshBuilder.CreateBox('cb_d', { width: 3.3, height: 0.32, depth: 2.3 }, scene));
+    bDuv.position.set(0, 0.86, -0.55);
+    bDuv.material = makePBRMat(scene, 'cbd_m', '#d96d59');
     bDuv.parent = bed;
     for (const px of [-0.75, 0.75]) {
-      const pil = cast(MeshBuilder.CreateBox(`cb_p_${px}`, { width: 1.15, height: 0.32, depth: 0.72 }, scene));
-      pil.position.set(px, 1.06, 1.25);
-      pil.material = makePBRMat(scene, `cbp_${px}`, px < 0 ? '#9fc2b1' : '#f4d27d');
+      const pil = cast(MeshBuilder.CreateSphere(`cb_p_${px}`, { diameter: 1.05, segments: 12 }, scene));
+      pil.scaling.set(1.15, 0.38, 0.72);
+      pil.position.set(px, 1.04, 1.18);
+      pil.material = makePBRMat(scene, `cbp_${px}`, px < 0 ? '#8db5a2' : '#ebc56c');
       pil.parent = bed;
     }
 
-    // Warm Brick Hearth Fireplace (Center Back Wall!)
-    const hearth = cast(MeshBuilder.CreateBox('hearth', { width: 2.2, height: 2.4, depth: 0.85 }, scene));
-    hearth.position.set(0, 1.2, halfD - 0.45);
-    hearth.material = makePBRMat(scene, 'hr_m', '#b86c5c');
+    // Warm Brick Hearth Fireplace + Dark Recessed Firebox + Mantel + Framed Harbor Painting!
+    const hearth = cast(MeshBuilder.CreateBox('hearth', { width: 2.4, height: 2.3, depth: 0.9 }, scene));
+    hearth.position.set(0, 1.15, halfD - 0.48);
+    hearth.material = makePBRMat(scene, 'hr_m', '#b56352');
     hearth.parent = root;
-    const fire = MeshBuilder.CreateSphere('hearth_fire', { diameter: 0.75 }, scene);
-    fire.position.set(0, 0.5, halfD - 0.82);
+    const chimney = cast(MeshBuilder.CreateBox('hearth_ch', { width: 1.5, height: 2.6, depth: 0.65 }, scene));
+    chimney.position.set(0, 3.45, halfD - 0.38);
+    chimney.material = makePBRMat(scene, 'hrc_m', '#b56352');
+    chimney.parent = root;
+    const mantel = cast(MeshBuilder.CreateBox('hearth_mn', { width: 2.75, height: 0.2, depth: 1.12 }, scene));
+    mantel.position.set(0, 2.34, halfD - 0.56);
+    mantel.material = trimMat;
+    mantel.parent = root;
+    const firebox = MeshBuilder.CreateBox('hearth_fb', { width: 1.32, height: 1.05, depth: 0.25 }, scene);
+    firebox.position.set(0, 0.54, halfD - 0.86);
+    firebox.material = makePBRMat(scene, 'hrfb_m', '#2b1f1c');
+    firebox.parent = root;
+    const fire = MeshBuilder.CreateSphere('hearth_fire', { diameter: 0.68, segments: 10 }, scene);
+    fire.scaling.set(1.1, 1.25, 0.6);
+    fire.position.set(0, 0.48, halfD - 0.9);
     const fMat = new StandardMaterial('fire_m', scene);
     fMat.emissiveColor = Color3.FromHexString('#ff9c38');
     fMat.disableLighting = true;
     fire.material = fMat;
     fire.parent = root;
 
-    // Stuffed Bookshelf + Full-Length Mirror + Writing Desk (Left Wall!)
+    // Framed Harbor Landscape Painting above Fireplace Mantel!
+    const pFrame = MeshBuilder.CreateBox('cot_pfr', { width: 1.32, height: 0.95, depth: 0.08 }, scene);
+    pFrame.position.set(0, 3.18, halfD - 0.72);
+    pFrame.material = brassMat;
+    pFrame.parent = root;
+    const pArt = MeshBuilder.CreateBox('cot_part', { width: 1.12, height: 0.76, depth: 0.09 }, scene);
+    pArt.position.set(0, 3.18, halfD - 0.73);
+    pArt.material = makePBRMat(scene, 'cot_pam', '#5daac2');
+    pArt.parent = root;
+
+    // Stuffed Bookshelf (Back-Left)
     const shelf = cast(MeshBuilder.CreateBox('cot_shelf', { width: 2.1, height: 2.8, depth: 0.65 }, scene));
     shelf.position.set(-4.6, 1.4, halfD - 0.45);
     shelf.material = trimMat;
@@ -245,11 +313,39 @@ export function buildDetailedInterior(
       }
     }
 
-    // Writing desk + open Postie Journal
-    const desk = cast(MeshBuilder.CreateBox('cot_desk', { width: 1.2, height: 1.0, depth: 2.4 }, scene));
-    desk.position.set(-5.9, 0.5, 0.2);
+    // Writing Desk + Open Postie Letter + Brass Desk Lamp (Left Wall)
+    const desk = cast(MeshBuilder.CreateBox('cot_desk', { width: 1.25, height: 0.92, depth: 2.5 }, scene));
+    desk.position.set(-5.85, 0.46, 0.2);
     desk.material = trimMat;
     desk.parent = root;
+    const letterPaper = MeshBuilder.CreateBox('cot_ltr', { width: 0.55, height: 0.03, depth: 0.72 }, scene);
+    letterPaper.position.set(-5.78, 0.94, 0.2);
+    letterPaper.material = creamMat;
+    letterPaper.parent = root;
+    const dLamp = MeshBuilder.CreateCylinder('cot_dl', { diameterTop: 0.24, diameterBottom: 0.44, height: 0.48 }, scene);
+    dLamp.position.set(-5.9, 1.18, 1.0);
+    dLamp.material = makePBRMat(scene, 'cot_dlm', '#ebc86c');
+    dLamp.parent = root;
+
+    // Cozy Round Tea Table + Two Chairs + Ceramic Teapot (Right Side!)
+    const tTop = cast(MeshBuilder.CreateCylinder('cot_tt', { diameter: 1.65, height: 0.12, tessellation: 20 }, scene));
+    tTop.position.set(4.3, 0.86, -1.6);
+    tTop.material = makePBRMat(scene, 'cot_ttm', '#b57b4a');
+    tTop.parent = root;
+    const tLeg = MeshBuilder.CreateCylinder('cot_tl', { diameter: 0.24, height: 0.84 }, scene);
+    tLeg.position.set(4.3, 0.42, -1.6);
+    tLeg.material = trimMat;
+    tLeg.parent = root;
+    const teapot = MeshBuilder.CreateSphere('cot_tp', { diameter: 0.36, segments: 10 }, scene);
+    teapot.position.set(4.3, 1.08, -1.6);
+    teapot.material = makePBRMat(scene, 'cot_tpm', '#599ca6');
+    teapot.parent = root;
+    for (const cs of [-1, 1]) {
+      const ch = cast(MeshBuilder.CreateCylinder(`cot_ch_${cs}`, { diameter: 0.62, height: 0.5, tessellation: 14 }, scene));
+      ch.position.set(4.3 + cs * 1.15, 0.25, -1.6);
+      ch.material = makePBRMat(scene, `cot_chm_${cs}`, '#d99e66');
+      ch.parent = root;
+    }
 
     customFinder = (x, z) => {
       if (Math.hypot(x - 3.8, z - 2.2) < 2.8) return { type: 'sleep_bed', label: '[F] Sleep until Morning (grows watered crops!) 🌅' };
@@ -332,13 +428,39 @@ export function buildDetailedInterior(
       f.parent = root;
     });
 
-    // Hanging red chochin lanterns!
-    for (const lx of [-3.6, 0, 3.6]) {
-      const ch = MeshBuilder.CreateSphere(`cho_${lx}`, { diameter: 0.55 }, scene);
-      ch.scaling.set(0.95, 1.3, 0.95);
-      ch.position.set(lx, 3.4, 2.1);
+    // 5 Round Hinoki Bar Stools lined up along the sushi bar + Tea Cups & Bamboo Plates!
+    for (let s = -2; s <= 2; s++) {
+      const sx = s * 1.45;
+      const stTop = cast(MeshBuilder.CreateCylinder(`su_st_${s}`, { diameter: 0.62, height: 0.1, tessellation: 14 }, scene));
+      stTop.position.set(sx, 0.62, 1.05);
+      stTop.material = makePBRMat(scene, `sustm_${s}`, '#c99660');
+      stTop.parent = root;
+      const stLeg = MeshBuilder.CreateCylinder(`su_sl_${s}`, { diameter: 0.16, height: 0.6 }, scene);
+      stLeg.position.set(sx, 0.3, 1.05);
+      stLeg.material = trimMat;
+      stLeg.parent = root;
+
+      const cup = MeshBuilder.CreateCylinder(`su_cup_${s}`, { diameter: 0.16, height: 0.18 }, scene);
+      cup.position.set(sx + 0.2, 1.08, 1.72);
+      cup.material = makePBRMat(scene, `sucm_${s}`, '#709c76');
+      cup.parent = root;
+    }
+
+    // Overhead Indigo Noren Cloth Curtains & Hanging Red Chochin Lanterns!
+    const norenMat = makePBRMat(scene, 'su_noren', '#36566e');
+    for (let n = -2; n <= 2; n++) {
+      const noren = MeshBuilder.CreateBox(`su_nr_${n}`, { width: 1.25, height: 0.85, depth: 0.05 }, scene);
+      noren.position.set(n * 1.42, 3.35, 3.8);
+      noren.material = norenMat;
+      noren.parent = root;
+    }
+    for (const lx of [-3.4, 0, 3.4]) {
+      const ch = MeshBuilder.CreateSphere(`cho_${lx}`, { diameter: 0.56, segments: 12 }, scene);
+      ch.scaling.set(0.95, 1.32, 0.95);
+      ch.position.set(lx, 2.85, 2.1);
       const cm = new StandardMaterial(`chm_${lx}`, scene);
-      cm.emissiveColor = Color3.FromHexString('#ff6b4a');
+      cm.diffuseColor = Color3.FromHexString('#e05742');
+      cm.emissiveColor = new Color3(0.55, 0.18, 0.1);
       ch.material = cm;
       ch.parent = root;
     }
@@ -497,7 +619,7 @@ export function buildDetailedInterior(
       updaters.forEach((fn) => fn(dt, time));
     },
     dispose: () => {
-      root.dispose(false, true);
+      root.dispose(false, false);
     },
   };
 }

@@ -16,8 +16,16 @@ import {
 import { CROP_TYPES } from '../data/catalog.ts';
 import type { EconomyManager } from '../systems/economy.ts';
 import type { TimeOfDaySystem } from '../systems/timeOfDay.ts';
-import { getSoilTex, getStoneWallTex, getWaterCausticsTex, getWoodPlankTex, makePBRMat } from './textures.ts';
-import { createLampPost, createPuddlePostBoat, createSculptedTree, createTimberBuilding } from './assets.ts';
+import { getBeachBallTex, getSoilTex, getStoneWallTex, getWaterCausticsTex, getWoodPlankTex, makePBRMat } from './textures.ts';
+import {
+  createFloweringBush,
+  createLampPost,
+  createParkBench,
+  createPuddlePostBoat,
+  createSculptedTree,
+  createSealFountain,
+  createTimberBuilding,
+} from './assets.ts';
 import { buildWorldTerrain, getTerrainHeight } from './terrain.ts';
 import { SealEntity } from '../entities/seal.ts';
 import { CatEntity } from '../entities/cat.ts';
@@ -93,6 +101,7 @@ export class HarborWorld {
   private readonly weatherDrops: Mesh[] = [];
   private readonly skyClouds: { node: TransformNode; speed: number }[] = [];
   private readonly steamPuffs: { mesh: Mesh; baseX: number; baseY: number; phase: number }[] = [];
+  private readonly fountainDroplets: Mesh[] = [];
   private readonly economy: EconomyManager;
   private readonly scene: Scene;
 
@@ -174,14 +183,18 @@ export class HarborWorld {
     );
     placeOnGround(postOffice, 0, 12.8);
 
-    // Iconic Giant Folded Envelope Crest on Post Office roof!
-    const envBox = MeshBuilder.CreateBox('po_env', { width: 2.8, height: 1.65, depth: 0.28 }, scene);
-    envBox.position.set(0, 4.9, -1.9);
+    // Iconic Giant Folded Envelope Crest perched cleanly on Post Office roof!
+    const envBox = MeshBuilder.CreateBox('po_env', { width: 2.5, height: 1.5, depth: 0.24 }, scene);
+    envBox.position.set(0, 5.2, -2.52);
     envBox.material = makePBRMat(scene, 'po_env_m', '#fffaf0');
     envBox.parent = postOffice;
-    const envWax = MeshBuilder.CreateCylinder('po_wax', { diameter: 0.65, height: 0.14 }, scene);
+    const envTrim = MeshBuilder.CreateBox('po_env_tr', { width: 2.66, height: 1.66, depth: 0.14 }, scene);
+    envTrim.position.set(0, 5.2, -2.44);
+    envTrim.material = makePBRMat(scene, 'po_env_trm', '#c85a50');
+    envTrim.parent = postOffice;
+    const envWax = MeshBuilder.CreateCylinder('po_wax', { diameter: 0.58, height: 0.14, tessellation: 18 }, scene);
     envWax.rotation.x = Math.PI / 2;
-    envWax.position.set(0, 4.9, -2.06);
+    envWax.position.set(0, 5.12, -2.66);
     envWax.material = makePBRMat(scene, 'po_wax_m', '#d94842', 0.3);
     envWax.parent = postOffice;
 
@@ -204,24 +217,59 @@ export class HarborWorld {
     );
     placeOnGround(townHall, -16, 12.4);
 
-    // Central Clock Square Seal Fountain!
-    const fountain = new TransformNode('sq_fountain', scene);
-    const stoneMat = makePBRMat(scene, 'f_stone', '#dbd2c5');
-    const basin = MeshBuilder.CreateCylinder('f_bas', { diameter: 3.4, height: 0.6, tessellation: 24 }, scene);
-    basin.position.y = 0.3;
-    basin.material = stoneMat;
-    basin.parent = fountain;
-    const fw = MeshBuilder.CreateCylinder('f_wat', { diameter: 2.9, height: 0.54, tessellation: 24 }, scene);
-    fw.position.y = 0.35;
-    const fwMat = makePBRMat(scene, 'fw_m', '#62cfe0', 0.15);
-    fwMat.alpha = 0.85;
-    fw.material = fwMat;
-    fw.parent = fountain;
-    const fCol = MeshBuilder.CreateCylinder('f_col', { diameterTop: 0.6, diameterBottom: 0.9, height: 1.4 }, scene);
-    fCol.position.y = 0.95;
-    fCol.material = stoneMat;
-    fCol.parent = fountain;
-    placeOnGround(fountain, 0, -1.5);
+    // Central Clock Square Tiered Stone Seal Fountain with Carved Statue & Arcing Water Jets!
+    const fBuilt = createSealFountain(scene, shadowGen);
+    this.fountainDroplets = fBuilt.droplets;
+    placeOnGround(fBuilt.root, 0, -1.5);
+
+    // Cozy Clock Square Park Benches & Flowering Hedges!
+    const benchSpots: [number, number, number][] = [
+      [-6.8, -1.5, Math.PI / 2],
+      [6.8, -1.5, -Math.PI / 2],
+      [-5.6, 7.6, 0.25],
+      [6.4, 7.6, -0.25],
+      [14, -2.5, 0],
+      [-26, -2.5, 0],
+    ];
+    benchSpots.forEach(([bx, bz, rot]) => {
+      const b = createParkBench(scene, shadowGen);
+      placeOnGround(b, bx, bz, rot);
+    });
+
+    const bushSpots: [number, number, boolean][] = [
+      [-4.6, 10.6, true],
+      [4.6, 10.6, true],
+      [-12.2, 10.6, true],
+      [-19.8, 10.6, false],
+      [-38.4, 9.6, true],
+      [-45.6, 9.6, true],
+      [26.4, 10.2, true],
+      [33.8, 10.2, false],
+      [40.6, 7.8, true],
+      [47.4, 7.8, true],
+      [-8.5, -8.2, true],
+      [8.5, -8.2, true],
+    ];
+    bushSpots.forEach(([bx, bz, fl]) => {
+      const bu = createFloweringBush(scene, fl);
+      placeOnGround(bu, bx, bz);
+    });
+
+    // Festive Harbor Town Bunting String across Clock Square!
+    const buntingCols = ['#e86d5c', '#f4c54f', '#5ca9bd', '#84ba8f', '#f49cb2'];
+    const pA = new Vector3(-9.5, getTerrainHeight(-9.5, 4) + 3.4, 4);
+    const pB = new Vector3(9.5, getTerrainHeight(9.5, 4) + 3.4, 4);
+    for (let i = 0; i <= 14; i++) {
+      const t = i / 14;
+      const fx = pA.x + (pB.x - pA.x) * t;
+      const sag = Math.sin(t * Math.PI) * 0.9;
+      const fy = pA.y - sag;
+      const flag = MeshBuilder.CreateCylinder(`bunt_${i}`, { diameterTop: 0.42, diameterBottom: 0.02, height: 0.44, tessellation: 3 }, scene);
+      flag.position.set(fx, fy - 0.22, pA.z);
+      flag.scaling.set(1, 1, 0.25);
+      flag.material = makePBRMat(scene, `bm_${i}`, buntingCols[i % buntingCols.length]);
+      flag.parent = this.root;
+    }
 
     // =========================================================
     // DISTRICT B: COTTAGE LANE (Your Cottage, 6 Farm Beds, Greenhouse Plot)
@@ -486,10 +534,42 @@ export class HarborWorld {
       this.bellGates.push({ x: gx, y: gy, z: gz, bell, cooldown: 0 });
     });
 
-    // Ski-Lift Base Post (Press F to zip straight to the +30m Snow Peak Summit!)
-    const liftPost = MeshBuilder.CreateBox('ski_lift_post', { width: 1.6, height: 3.4, depth: 1.6 }, scene);
-    liftPost.material = makePBRMat(scene, 'sl_m', '#d65b52');
-    placeOnGround(liftPost, this.skiLiftBase.x, this.skiLiftBase.z, 0, 1.7);
+    // Charming Alpine Timber Ski-Lift Base Station Arch + Lift Cable up Snow Peak!
+    const liftNode = new TransformNode('ski_lift_station', scene);
+    const liftWood = makePBRMat(scene, 'sl_w', '#6e4b32');
+    for (const sx of [-1.4, 1.4]) {
+      const post = MeshBuilder.CreateCylinder(`slp_${sx}`, { diameter: 0.28, height: 3.4 }, scene);
+      post.position.set(sx, 1.7, 0);
+      post.material = liftWood;
+      post.parent = liftNode;
+      shadowGen.addShadowCaster(post);
+    }
+    const liftRoof = MeshBuilder.CreateBox('sl_rf', { width: 3.6, height: 0.3, depth: 2.0 }, scene);
+    liftRoof.position.y = 3.5;
+    liftRoof.material = poleRed;
+    liftRoof.parent = liftNode;
+    const liftBoard = MeshBuilder.CreateBox('sl_bd', { width: 2.2, height: 0.65, depth: 0.14 }, scene);
+    liftBoard.position.set(0, 3.05, -0.82);
+    liftBoard.material = makePBRMat(scene, 'sl_bm', '#fff7e6');
+    liftBoard.parent = liftNode;
+    placeOnGround(liftNode, this.skiLiftBase.x, this.skiLiftBase.z, -0.7);
+
+    // Overhead steel ski-lift cable ascending cleanly alongside the ski slope (never clipping gates!)
+    const cable = MeshBuilder.CreateTube(
+      'ski_lift_cable',
+      {
+        path: [
+          new Vector3(this.skiLiftBase.x, this.skiLiftBase.y + 3.4, this.skiLiftBase.z),
+          new Vector3(44, getTerrainHeight(44, 42) + 8.5, 42),
+          new Vector3(this.skiSummit.x + 4, this.skiSummit.y + 5.5, this.skiSummit.z - 2),
+        ],
+        radius: 0.06,
+        tessellation: 6,
+      },
+      scene
+    );
+    cable.material = makePBRMat(scene, 'sl_cab', '#46525a', 0.4);
+    cable.parent = this.root;
 
     // NORTH-WEST HEADLAND HARBOR LIGHTHOUSE (+15m cliff!)
     const lh = new TransformNode('harbor_lighthouse', scene);
@@ -666,55 +746,114 @@ export class HarborWorld {
     toro.parent = this.root;
 
     // =========================================================
-    // THE BELL LOOP RAILWAY (Elevated Viaduct + Rideable 3-Car Local Train!)
+    // THE BELL LOOP RAILWAY (Scenic Elevated Stone Viaduct + Vintage 3-Car Train!)
+    // Routed gracefully BEHIND Town Hall / Post Office (z≈24) and across coastal headland!
     // =========================================================
     const railCurve = Curve3.CreateCatmullRomSpline(
       [
-        new Vector3(0, 4.4, 20),
-        new Vector3(-28, 4.4, 18),
-        new Vector3(-54, 4.4, 2),
-        new Vector3(-36, 4.4, -14),
-        new Vector3(0, 4.4, -15),
-        new Vector3(36, 4.4, -14),
-        new Vector3(58, 4.4, -26),
-        new Vector3(68, 4.4, -6),
-        new Vector3(54, 4.4, 18),
-        new Vector3(24, 4.4, 21),
+        new Vector3(0, 7.6, 25),
+        new Vector3(-30, 7.6, 23),
+        new Vector3(-58, 7.2, 6),
+        new Vector3(-42, 6.4, -15),
+        new Vector3(0, 6.2, -16),
+        new Vector3(38, 6.4, -15),
+        new Vector3(62, 6.8, -24),
+        new Vector3(70, 7.4, -2),
+        new Vector3(58, 7.6, 22),
+        new Vector3(26, 7.6, 25),
       ],
-      22,
+      24,
       true
     );
     this.train.curvePoints = railCurve.getPoints();
 
-    const railDeck = MeshBuilder.CreateTube(
-      'bell_loop_viaduct',
-      { path: this.train.curvePoints, radius: 0.52, tessellation: 8 },
-      scene
-    );
-    railDeck.material = makePBRMat(scene, 'rail_m', '#8e7762');
-    railDeck.parent = this.root;
+    const deckMat = new StandardMaterial('rail_deck_m', scene);
+    deckMat.diffuseTexture = getStoneWallTex(scene, 2, 1);
+    deckMat.specularColor.set(0.06, 0.06, 0.06);
+    const railSteel = makePBRMat(scene, 'rail_steel', '#5a6670', 0.35);
+
+    const pts = this.train.curvePoints;
+    for (let i = 0; i < pts.length; i += 2) {
+      const p0 = pts[i];
+      const p1 = pts[(i + 2) % pts.length];
+      const segLen = Vector3.Distance(p0, p1) + 0.35;
+      const mid = Vector3.Lerp(p0, p1, 0.5);
+      const yaw = Math.atan2(p1.x - p0.x, p1.z - p0.z);
+
+      const seg = MeshBuilder.CreateBox(`vdeck_${i}`, { width: 2.4, height: 0.65, depth: segLen }, scene);
+      seg.position.set(mid.x, mid.y - 0.12, mid.z);
+      seg.rotation.y = yaw;
+      seg.material = deckMat;
+      seg.receiveShadows = true;
+      seg.parent = this.root;
+
+      for (const rx of [-0.62, 0.62]) {
+        const r = MeshBuilder.CreateBox(`vrail_${i}_${rx}`, { width: 0.12, height: 0.14, depth: segLen }, scene);
+        r.position.set(rx, 0.38, 0);
+        r.material = railSteel;
+        r.parent = seg;
+      }
+    }
 
     const pillarMat = new StandardMaterial('viad_p', scene);
     pillarMat.diffuseTexture = getStoneWallTex(scene, 1, 2);
-    for (let i = 0; i < this.train.curvePoints.length; i += 8) {
+    pillarMat.specularColor.set(0.06, 0.06, 0.06);
+    for (let i = 0; i < this.train.curvePoints.length; i += 10) {
       const pt = this.train.curvePoints[i];
-      const pil = MeshBuilder.CreateBox(`vp_${i}`, { width: 1.4, height: 5.5, depth: 1.4 }, scene);
-      pil.position.set(pt.x, pt.y - 2.9, pt.z);
+      const groundY = Math.max(-2.5, getTerrainHeight(pt.x, pt.z));
+      const hPil = Math.max(2.0, pt.y - groundY + 0.6);
+      const pil = MeshBuilder.CreateBox(`vp_${i}`, { width: 1.5, height: hPil, depth: 1.5 }, scene);
+      pil.position.set(pt.x, groundY + hPil * 0.5 - 0.5, pt.z);
       pil.material = pillarMat;
+      pil.receiveShadows = true;
       pil.parent = this.root;
+      shadowGen.addShadowCaster(pil);
     }
+
+    const trainWinMat = new StandardMaterial('train_win_m', scene);
+    trainWinMat.diffuseColor = Color3.FromHexString('#ffebb8');
+    trainWinMat.emissiveColor = new Color3(0.55, 0.42, 0.22);
+    tod.registerWindowMaterial(trainWinMat);
 
     for (let c = 0; c < 3; c++) {
       const car = new TransformNode(`train_car_${c}`, scene);
-      const body = MeshBuilder.CreateBox(`tc_b_${c}`, { width: 2.0, height: 1.8, depth: 4.2 }, scene);
-      body.position.y = 1.1;
-      body.material = makePBRMat(scene, `tcm_${c}`, c === 0 ? '#c95f56' : '#fff5e2');
+      const body = MeshBuilder.CreateBox(`tc_b_${c}`, { width: 2.1, height: 1.85, depth: 4.4 }, scene);
+      body.position.y = 1.12;
+      body.material = makePBRMat(scene, `tcm_${c}`, c === 0 ? '#c9574e' : '#fff4e0');
       body.parent = car;
       shadowGen.addShadowCaster(body);
-      const rf = MeshBuilder.CreateBox(`tc_r_${c}`, { width: 2.15, height: 0.28, depth: 4.4 }, scene);
-      rf.position.y = 2.1;
-      rf.material = makePBRMat(scene, `tcrm_${c}`, '#4b5c63');
+
+      const stripe = MeshBuilder.CreateBox(`tc_st_${c}`, { width: 2.16, height: 0.36, depth: 4.46 }, scene);
+      stripe.position.y = 0.68;
+      stripe.material = makePBRMat(scene, `tcstm_${c}`, c === 0 ? '#f2c557' : '#4a858c');
+      stripe.parent = car;
+
+      // Glowing vintage train windows on both sides
+      for (const sx of [-1.07, 1.07]) {
+        for (let w = -1; w <= 1; w++) {
+          const win = MeshBuilder.CreateBox(`tc_w_${c}_${sx}_${w}`, { width: 0.05, height: 0.62, depth: 0.85 }, scene);
+          win.position.set(sx, 1.38, w * 1.25);
+          win.material = trainWinMat;
+          win.parent = car;
+        }
+      }
+
+      const rf = MeshBuilder.CreateBox(`tc_r_${c}`, { width: 2.28, height: 0.3, depth: 4.6 }, scene);
+      rf.position.y = 2.16;
+      rf.material = makePBRMat(scene, `tcrm_${c}`, '#46575e');
       rf.parent = car;
+
+      if (c === 0) {
+        const stack = MeshBuilder.CreateCylinder('tc_stack', { diameterTop: 0.42, diameterBottom: 0.32, height: 0.72 }, scene);
+        stack.position.set(0, 2.6, 1.4);
+        stack.material = makePBRMat(scene, 'tc_stk_m', '#3a444a');
+        stack.parent = car;
+        const lamp = MeshBuilder.CreateSphere('tc_hl', { diameter: 0.4, segments: 10 }, scene);
+        lamp.position.set(0, 1.32, 2.24);
+        lamp.material = trainWinMat;
+        lamp.parent = car;
+      }
+
       car.parent = this.root;
       this.train.cars.push(car);
     }
@@ -785,19 +924,29 @@ export class HarborWorld {
     // TREES, VINTAGE STREETLAMPS, DOORWAY RINGS, CLOUDS, HAVOK PROPS & NPCs!
     // =========================================================
     const trees: [number, number, 'oak' | 'pine' | 'sakura', number][] = [
-      [-28, 16, 'oak', 1.3],
-      [-55, 16, 'oak', 1.4],
-      [-32, 34, 'oak', 1.2],
-      [-48, 44, 'oak', 1.25],
-      [14, 15, 'sakura', 1.25],
-      [64, 14, 'oak', 1.3],
-      [34, 62, 'pine', 1.45],
-      [56, 48, 'pine', 1.5],
-      [72, 66, 'pine', 1.55],
-      [26, 48, 'pine', 1.35],
-      [62, 85, 'pine', 1.4],
-      [42, 74, 'pine', 1.5],
-      [18, 36, 'pine', 1.3],
+      [-9, 16, 'sakura', 1.35],
+      [10, 15, 'sakura', 1.3],
+      [17, 11, 'oak', 1.2],
+      [-26, 15, 'oak', 1.35],
+      [-33, 12, 'sakura', 1.15],
+      [-54, 15, 'oak', 1.45],
+      [-54, -4, 'oak', 1.25],
+      [-32, 34, 'oak', 1.3],
+      [-48, 44, 'oak', 1.3],
+      [-64, 52, 'pine', 1.4],
+      [64, 14, 'oak', 1.35],
+      [64, -36, 'sakura', 1.25],
+      [50, -48, 'oak', 1.2],
+      [34, 62, 'pine', 1.5],
+      [56, 48, 'pine', 1.55],
+      [72, 66, 'pine', 1.6],
+      [26, 48, 'pine', 1.4],
+      [62, 85, 'pine', 1.45],
+      [42, 74, 'pine', 1.55],
+      [18, 36, 'pine', 1.35],
+      [48, 72, 'pine', 1.5],
+      [70, 56, 'pine', 1.45],
+      [28, 60, 'pine', 1.4],
     ];
     trees.forEach(([tx, tz, v, sc]) => {
       const tr = createSculptedTree(scene, v, sc, shadowGen);
@@ -835,10 +984,14 @@ export class HarborWorld {
       this.doorRings.push(r);
     });
 
-    // Havok Dynamic Pushable Harbor Beach Ball in Clock Square!
-    const ball = MeshBuilder.CreateSphere('havok_ball', { diameter: 1.1 }, scene);
+    // Havok Dynamic Pushable Striped Harbor Beach Ball in Clock Square!
+    const ball = MeshBuilder.CreateSphere('havok_ball', { diameter: 1.05, segments: 20 }, scene);
     ball.position.set(4.5, getTerrainHeight(4.5, -5) + 1.5, -5);
-    ball.material = makePBRMat(scene, 'hb_m', '#e87b64', 0.35);
+    const ballMat = new StandardMaterial('hb_m', scene);
+    ballMat.diffuseTexture = getBeachBallTex(scene);
+    ballMat.specularColor = new Color3(0.45, 0.45, 0.45);
+    ballMat.specularPower = 48;
+    ball.material = ballMat;
     ball.parent = this.root;
     shadowGen.addShadowCaster(ball);
     new PhysicsAggregate(ball, PhysicsShapeType.SPHERE, { mass: 1.2, restitution: 0.65, friction: 0.35 }, scene);
@@ -985,6 +1138,18 @@ export class HarborWorld {
     this.waterTex.uOffset = (time * 0.022) % 1;
     this.waterTex.vOffset = Math.sin(time * 0.35) * 0.04;
     this.waterMesh.position.y = Math.sin(time * 1.7) * 0.05;
+
+    // Animate Clock Square Seal Fountain arcing water droplets!
+    this.fountainDroplets.forEach((drop, i) => {
+      const stream = i % 4;
+      const ang = (stream / 4) * Math.PI * 2 + Math.PI / 4;
+      const t = ((time * 1.15 + Math.floor(i / 4) * 0.25) % 1 + 1) % 1;
+      const r = 0.55 + t * 1.12;
+      const y = 2.02 + Math.sin(t * Math.PI) * 0.48 - t * 1.38;
+      drop.position.set(Math.cos(ang) * r, y, Math.sin(ang) * r);
+      const sc = 0.65 + Math.sin(t * Math.PI) * 0.55;
+      drop.scaling.setAll(sc);
+    });
 
     // Spin Seabreeze Park Carousel & Postbox Ferris Wheel!
     this.carouselSpinner.rotation.y += dt * 0.55;
