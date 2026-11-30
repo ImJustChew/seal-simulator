@@ -774,6 +774,217 @@ kbd {
   transform: translateX(-50%) translateY(-10px);
 }
 
+/* Title Screen, Cinema Letterbox, Cutscene Dialogue & Door Fade */
+.fade-curtain {
+  position: fixed;
+  inset: 0;
+  background: #231e1b;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 60;
+  transition: opacity 0.28s ease;
+}
+
+.fade-curtain.active {
+  opacity: 1;
+}
+
+.gameplay-hud.hidden {
+  display: none;
+}
+
+.title-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: radial-gradient(circle at center, rgba(255, 248, 232, 0.08), rgba(35, 45, 58, 0.36));
+}
+
+.title-screen.hidden {
+  display: none;
+}
+
+.title-hero-card {
+  max-width: 520px;
+  text-align: center;
+  background: rgba(255, 250, 240, 0.94);
+  backdrop-filter: blur(10px);
+  border: 3px solid var(--paper-edge);
+  border-radius: 28px;
+  padding: 30px 34px 26px;
+  box-shadow: 0 24px 60px rgba(32, 28, 24, 0.28);
+}
+
+.hero-stamp {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #fde8df;
+  color: #b54d42;
+  border: 1.5px dashed #e39084;
+  margin-bottom: 10px;
+}
+
+.hero-logo {
+  font-size: 44px;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+  margin-bottom: 8px;
+}
+
+.hero-tagline {
+  font-family: 'Patrick Hand', cursive;
+  font-size: 19px;
+  line-height: 1.35;
+  color: var(--ink-soft);
+  margin-bottom: 22px;
+}
+
+.hero-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.hero-btn-primary,
+.hero-btn-secondary {
+  padding: 13px 20px;
+  border-radius: 16px;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.hero-btn-primary {
+  background: var(--accent-coral);
+  color: #fff;
+  box-shadow: 0 5px 0 #ba5944;
+}
+
+.hero-btn-primary:hover {
+  transform: translateY(-2px);
+}
+
+.hero-btn-secondary {
+  background: #fff8e6;
+  border-color: var(--paper-edge);
+  color: var(--ink);
+}
+
+.hero-btn-secondary:hover {
+  border-color: var(--accent-butter);
+}
+
+.hero-hint {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.letterbox {
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 62px;
+  background: #1c1917;
+  z-index: 45;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.letterbox-top {
+  top: 0;
+  transform: translateY(-100%);
+}
+
+.letterbox-bottom {
+  bottom: 0;
+  transform: translateY(100%);
+}
+
+.letterbox.visible {
+  transform: translateY(0);
+}
+
+.cutscene-dialogue {
+  position: fixed;
+  bottom: 78px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(680px, calc(100vw - 32px));
+  z-index: 48;
+  background: rgba(255, 250, 240, 0.96);
+  border: 3px solid var(--paper-edge);
+  border-radius: 22px;
+  padding: 16px 22px 14px;
+  box-shadow: 0 14px 36px rgba(24, 20, 18, 0.3);
+}
+
+.cutscene-dialogue.hidden {
+  display: none;
+}
+
+.dialogue-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 15px;
+  color: #b54d42;
+}
+
+.dialogue-badge {
+  font-size: 20px;
+}
+
+.dialogue-text {
+  font-family: 'Patrick Hand', cursive;
+  font-size: 21px;
+  line-height: 1.35;
+  color: var(--ink);
+  margin-bottom: 12px;
+}
+
+.dialogue-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.location-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+  flex-wrap: wrap;
+}
+
+.location-badge {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #e6f3ec;
+  color: #356649;
+  border: 1.5px solid #b5d6c3;
+}
+
+.camera-hint {
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
 @media (max-width: 900px) {
   .move-hint,
   .divider {

@@ -1,33 +1,36 @@
-# 🦭 Seal Mail — Harbor Town & Seal Simulator
+# 🦭 Seal Mail
 
-A cozy 3D isometric mail-delivery, village-building, and seal-simulation adventure built with Three.js and Vite — inspired by *Untitled Goose Game* and the **Seal Mail / Harbor Freight** town design.
+A cozy 3D third-person mail-delivery, village-building, and harbor-freight adventure in a coastal town inhabited entirely by cats and seals — built with Three.js and Vite following the **Seal Mail / Harbor Freight** design proposal.
 
-## Playable Vertical Slice
+## Features
 
-- **📮 Harbor Town & Harbor Freight**:
-  - **Post Office Central & Rotating Mail Board**: Accept mail runs, Harbor Freight boat contracts, sushi shifts, and farm produce orders; collect Harbor Letters and earn Shells (`🐚`) with persistent `localStorage` saving.
-  - **Driveable 3-Slot Cargo Boat (*Puddle Post*)**: Hop aboard (`F`) with your calico cat companion to steer across the harbor bay between **Clock Square Pier**, **Farm Gate Dock**, **Bath Lane Dock**, and **Button Island** (complete with cherry blossoms, stone lantern, and Gray Seal Keeper).
-  - **Flipper Sushi Counter**: Balance fresh sushi plates on your seal's nose and bark (`E`) at the hungry diner to serve and earn shells.
-  - **Button & Flipper Tailor**: Spend shells on 14 wearable 3D catalog items across **Eyewear**, **Hats**, and **Neckwear** (Honey Round Sunglasses, Strawberry Heart Glasses, Starfish Sunglasses, Tin-Bell Sailor Cap, Blueberry Beret, Lemon Sun Hat, Fish-Dry Bow Tie, Hot Cocoa Scarf, and more!).
-  - **Cottage Lane Farm & Village Projects**: Plant, flipper-water, and harvest 6 farm beds, advance days (`🌅 Next Day`), and construct lasting landmarks (**Glass Greenhouse**, **Harbor Market Stall**, **Lantern Pier Archway**).
-  - **Calico Cat Companion (*Button*)**: Bespectacled 3D cat companion who follows you through town, boards the boat with you, and responds when called (`G`).
-- **Additional Playable Scenes**: Switch anytime to **🛏️ Cozy Bedroom**, **🏖️ Sunny Beach**, or **🎪 Aquarium Show**.
-- **Seamless Sculpted 3D Seal**: Continuous `SkinnedMesh` teardrop body with 5-bone skeletal spine, painterly fur coats, glossy boba eyes, curved whiskers, nose-balancing cargo socket, and 13+ animations.
+- **🎬 Live 3D Title Screen & Story Cutscenes**: Opens with an orbiting 3D title view of Harbor Town, the *"Sunken Mailbag"* 4-shot intro cutscene with cinema letterbox bars & dialogue, and a milestone cutscene when the headland **Harbor Lighthouse** lights up again after your first delivery.
+- **🎥 Free 3D Third-Person Perspective Camera**: Smooth mouse-drag 360° orbit, scroll zoom, camera-relative `WASD` steering, coastal ocean horizon, Snow Peak mountain backdrop, drifting clouds, and automatic cozy interior camera framing.
+- **🚪 5 Walk-In 3D Building Interiors**: Step through the glowing front door (`F`) of any building in town and exit back onto the exact doorstep:
+  - **🏠 Your Cozy Cottage** — Springy bouncy bed (press `F` to sleep until morning & grow crops), full-length fur coat mirror, and letter journal desk.
+  - **📮 Post Office Central** — Mahogany mail cubbies, brass parcel scale, calico post clerk, and the Rotating Mail & Freight Board.
+  - **🍣 Flipper Sushi Counter** — Spotted Seal Chef patting rice behind the cedar bar; balance fresh sushi plates on your nose and bark (`E`) at Miso the Tabby to serve!
+  - **👒 The Button & Flipper Tailor** — Tuxedo Cat Tailor, garment racks, and full-length try-on mirror selling 14 wearable 3D catalog items (Eyewear, Hats & Neckwear).
+  - **🍵 Button Island Tea Room** — Timber island sanctuary with tatami tea cushions and the Gray Seal Keeper.
+- **⛵ Driveable 3-Slot *Puddle Post* Cargo Boat**: Hop aboard (`F`) with **Button the bespectacled Calico Cat** riding on the bow to haul corn crates and barter parcels across **Clock Square Pier**, **Farm Gate Dock**, **Bath Lane Dock**, and **Button Island**.
+- **🌱 Cottage Lane Farm & 🏗️ Village Projects**: Plant, flipper-water, and harvest 6 farm beds, advance days at your cottage bed or HUD, and build the **Glass Greenhouse**, **Harbor Market Stall**, and **Lantern Pier Archway** directly into Harbor Town.
+- **🦭 Seamless Sculpted 3D Seal & Cat Rigs**: Continuous `SkinnedMesh` seal with painterly fur coats, glossy boba eyes, curved whiskers, nose-balancing cargo, wearable 3D outfits, swimming physics, and 13+ animations.
 
 ## Controls
 
-| Key | Action |
+| Input | Action |
 | --- | --- |
-| `WASD` / Arrows | Gallumph / Swim / Steer Boat |
+| `WASD` / Arrows | Gallumph / Swim / Steer Boat (camera-relative) |
+| Mouse Drag | Orbit 3D Camera 360° |
+| Scroll Wheel | Zoom Camera |
 | `Shift` | Belly Slide (Zoomies) |
 | `Space` | Jump / Bed Bounce / Leap off Boat |
+| `F` / Right Click | Enter/Exit Door / Board Boat / Load Cargo / Interact |
 | `E` / `H` / Click | Arf! / Bark / Serve Sushi / Boat Bell |
-| `F` / Right Click | Interact / Board Boat / Load Cargo / Grab |
 | `G` | Call Button the Calico Cat |
 | `J` | Open Mail & Freight Board |
 | `1`–`6` | Belly Slap, Clap, Barrel Roll, Banana, Spin, Blorb Nap |
-| `M` / `L` | Cycle Fur Coat / Toggle Day & Evening Lantern Lighting |
-| Scroll Wheel | Zoom Camera |
+| `M` / `L` | Cycle Fur Coat / Toggle Harbor Day & Lantern Eve |
 
 ## Run Locally
 

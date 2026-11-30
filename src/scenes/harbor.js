@@ -67,8 +67,106 @@ export function createHarborScene(economy) {
   };
 
   // =========================================================
-  // 1. PAINTERLY HARBOR TERRAIN, COBBLESTONE PLAZA & CAUSTIC SEA
+  // 1. PAINTERLY HARBOR TERRAIN, COASTAL OCEAN HORIZON & SNOW PEAK!
   // =========================================================
+  // Wide shimmering outer ocean stretching seamlessly to the horizon (for free 3D camera!)
+  const outerOcean = new THREE.Mesh(
+    new THREE.CircleGeometry(140, 48),
+    new THREE.MeshStandardMaterial({ color: 0x43a8c2, roughness: 0.35, metalness: 0.08 })
+  );
+  outerOcean.rotation.x = -Math.PI / 2;
+  outerOcean.position.set(0, -0.08, 4);
+  outerOcean.receiveShadow = true;
+  roomGroup.add(outerOcean);
+
+  // Scenic Snow Peak mountain range & lush coastal hills behind Harbor Town (Page 1 Concept Art!)
+  const hillsGroup = new THREE.Group();
+  roomGroup.add(hillsGroup);
+
+  const hillSpecs = [
+    [-22, -26, 13, 8.5, 0x7ea878, false],
+    [-8, -28, 12, 7.5, 0x89b37d, false],
+    [10, -29, 15, 11.5, 0x7a9688, true], // Snow Peak!
+    [25, -24, 14, 13.5, 0x748f8a, true], // Tall Snow Peak summit!
+    [30, -8, 10, 6.5, 0x82ab7a, false],
+    [-28, -10, 11, 6.0, 0x80a876, false],
+  ];
+  hillSpecs.forEach(([hx, hz, rad, ht, col, snowy]) => {
+    const hill = new THREE.Mesh(new THREE.ConeGeometry(rad, ht, 10), makeClay(col, { roughness: 0.94 }));
+    hill.position.set(hx, ht * 0.42 - 0.5, hz);
+    hillsGroup.add(hill);
+    if (snowy) {
+      const cap = new THREE.Mesh(
+        new THREE.ConeGeometry(rad * 0.42, ht * 0.42, 10),
+        makeClay(0xf7f9fc, { roughness: 0.85 })
+      );
+      cap.position.set(hx, ht * 0.72 - 0.45, hz);
+      hillsGroup.add(cap);
+    }
+  });
+
+  // Iconic Headland Cliff & Harbor Lighthouse (Lights up after your first delivery — Page 2!)
+  const lhGroup = new THREE.Group();
+  lhGroup.position.set(-12, 0, -16.5);
+  roomGroup.add(lhGroup);
+
+  const lhCliff = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 5.2, 4.2, 10), makeClay(0x8a9c78));
+  lhCliff.position.y = 1.9;
+  const lhTower = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.35, 5.6, 14), makeClay(0xfff8ee));
+  lhTower.position.y = 6.2;
+  lhTower.castShadow = true;
+  const lhStripe = new THREE.Mesh(new THREE.CylinderGeometry(1.02, 1.18, 1.4, 14), makeClay(0xd65b52));
+  lhStripe.position.y = 6.4;
+  const lhRoof = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.1, 14), makeClay(0xd65b52));
+  lhRoof.position.y = 9.95;
+  const lhGlassMat = new THREE.MeshStandardMaterial({
+    color: 0xffe69c,
+    emissive: 0xffb845,
+    emissiveIntensity: 0.15,
+    roughness: 0.15,
+  });
+  const lhLantern = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.9, 12), lhGlassMat);
+  lhLantern.position.y = 9.2;
+
+  // Rotating golden lighthouse beam cone!
+  const lhBeamPivot = new THREE.Group();
+  lhBeamPivot.position.set(0, 9.2, 0);
+  const lhBeam = new THREE.Mesh(
+    new THREE.ConeGeometry(3.2, 18, 16, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: 0xffe894,
+      transparent: true,
+      opacity: 0.22,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  lhBeam.rotation.z = -Math.PI / 2;
+  lhBeam.position.x = 9;
+  lhBeamPivot.add(lhBeam);
+  lhBeamPivot.visible = economy.state.deliveriesCount > 0;
+  lhGroup.add(lhCliff, lhTower, lhStripe, lhLantern, lhRoof, lhBeamPivot);
+
+  // Fluffy Drifting 3D Pastel Clouds in the Sky!
+  const skyClouds = [];
+  for (let i = 0; i < 7; i++) {
+    const cl = new THREE.Group();
+    const cMat = new THREE.MeshBasicMaterial({ color: 0xfffcf7, transparent: true, opacity: 0.92 });
+    for (const [cx, cy, cz, cr] of [
+      [0, 0, 0, 1.8],
+      [1.4, -0.25, 0.2, 1.3],
+      [-1.4, -0.3, -0.1, 1.35],
+    ]) {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(cr, 10, 8), cMat);
+      puff.scale.set(1.2, 0.65, 0.9);
+      puff.position.set(cx, cy, cz);
+      cl.add(puff);
+    }
+    cl.position.set(-34 + i * 11.5, 16.5 + (i % 3) * 2.4, -22 - (i % 2) * 10);
+    roomGroup.add(cl);
+    skyClouds.push({ mesh: cl, speed: 0.45 + (i % 3) * 0.18 });
+  }
+
   const deepSlab = new THREE.Mesh(
     new THREE.BoxGeometry(28.0, 0.6, 28.0),
     makeClay(0x9a8977)
@@ -853,7 +951,30 @@ export function createHarborScene(economy) {
   };
 
   // =========================================================
-  // 11. BESPECTACLED CALICO CAT COMPANION ("BUTTON")!
+  // 11. ENTERABLE BUILDING DOORWAY PORTALS (All 5 Open Doors!)
+  // =========================================================
+  const DOORWAYS = [
+    { id: 'cottage', name: 'Your Cozy Cottage', x: -9.2, z: -5.15, exitYaw: 0 },
+    { id: 'post_office', name: 'Post Office Central', x: 0.0, z: -6.3, exitYaw: 0 },
+    { id: 'sushi', name: 'Flipper Sushi Counter', x: 8.2, z: -4.45, exitYaw: 0 },
+    { id: 'tailor', name: 'Button & Flipper Tailor', x: 8.55, z: -0.35, exitYaw: -Math.PI / 2 },
+    { id: 'island_hut', name: 'Button Island Tea Room', x: 6.65, z: 11.05, exitYaw: 0 },
+  ];
+
+  const doorRings = [];
+  DOORWAYS.forEach((d) => {
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.46, 0.6, 22),
+      new THREE.MeshBasicMaterial({ color: 0xffdf78, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(d.x, d.id === 'island_hut' ? 0.39 : 0.49, d.z);
+    roomGroup.add(ring);
+    doorRings.push(ring);
+  });
+
+  // =========================================================
+  // 12. BESPECTACLED CALICO CAT COMPANION ("BUTTON")!
   // =========================================================
   const companion = createCat('calico');
   companion.root.position.set(-1.35, 0.46, -0.6);
@@ -961,19 +1082,25 @@ export function createHarborScene(economy) {
       }
     }
 
-    if (Math.hypot(sealState.x - LANDMARKS.post_office.x, sealState.z - LANDMARKS.post_office.z) < 2.2) {
-      return { type: 'open_board', label: 'Press F to open Mail & Freight Board 📮' };
+    if (Math.hypot(sealState.x - LANDMARKS.post_office.x, sealState.z - LANDMARKS.post_office.z) < 1.65) {
+      return { type: 'open_board', label: 'Press F to check outdoor Mail Board 📮' };
     }
-    if (Math.hypot(sealState.x - LANDMARKS.tailor_shop.x, sealState.z - LANDMARKS.tailor_shop.z) < 2.2) {
-      return { type: 'open_tailor', label: 'Press F to browse Button & Flipper Tailor 👒' };
+
+    // Walk-in open doors for ALL 5 Harbor Town buildings!
+    for (const door of DOORWAYS) {
+      if (Math.hypot(sealState.x - door.x, sealState.z - door.z) < 1.55) {
+        return {
+          type: 'enter_interior',
+          door,
+          label: `Press F to enter ${door.name} 🚪`,
+        };
+      }
     }
 
     if (carriedSushi) {
       if (Math.hypot(sealState.x - dinerSeatPos.x, sealState.z - dinerSeatPos.z) < 2.2) {
         return { type: 'serve_sushi', label: `Press F or Bark (E) to serve ${carriedSushi.name}!` };
       }
-    } else if (Math.hypot(sealState.x - LANDMARKS.sushi_counter.x, sealState.z - LANDMARKS.sushi_counter.z) < 2.2) {
-      return { type: 'grab_sushi', label: 'Press F to balance a fresh sushi plate on your nose 🍣' };
     }
 
     for (const bedMesh of farmBedMeshes) {
@@ -1111,6 +1238,11 @@ export function createHarborScene(economy) {
       return;
     }
 
+    if (target.type === 'enter_interior') {
+      ctx.enterInterior?.(target.door);
+      return;
+    }
+
     if (target.type === 'open_board') {
       ctx.openModal?.('board');
       return;
@@ -1193,6 +1325,19 @@ export function createHarborScene(economy) {
     waterTex.offset.y = Math.sin(time * 0.35) * 0.04;
     waterSurface.position.y = 0.02 + Math.sin(time * 1.9) * 0.02;
     shoreFoam.position.z = 2.6 + Math.sin(time * 2.1) * 0.1;
+
+    // Drifting sky clouds, glowing doorway rings, and rotating Harbor Lighthouse beacon!
+    skyClouds.forEach((c) => {
+      c.mesh.position.x += c.speed * dt;
+      if (c.mesh.position.x > 46) c.mesh.position.x = -46;
+    });
+    doorRings.forEach((r, idx) => {
+      r.scale.setScalar(0.94 + Math.sin(time * 3.5 + idx) * 0.08);
+    });
+    const lhLit = economy.state.deliveriesCount > 0;
+    lhBeamPivot.visible = lhLit;
+    lhGlassMat.emissiveIntensity = lhLit ? 1.4 : 0.12;
+    if (lhLit) lhBeamPivot.rotation.y = time * 0.65;
 
     // Subtle fountain spout pulse & Post Office clock minute hand rotation!
     fSpout.scale.setScalar(0.88 + Math.sin(time * 7) * 0.16);

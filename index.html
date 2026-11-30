@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Seal Mail — Harbor Town &amp; Seal Simulator</title>
+    <title>Seal Mail — Harbor Town</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -14,159 +14,181 @@
   <body>
     <div id="canvas-container"></div>
 
-    <!-- Floating speech bubbles & 2D comic overlays -->
+    <!-- Floating speech bubbles -->
     <div id="speech-layer"></div>
 
-    <!-- Top-left title, Shells Economy & Scene Switcher -->
-    <header class="hud-top-left">
-      <div class="title-card">
-        <div class="title-row">
-          <span class="seal-icon" aria-hidden="true">🦭</span>
-          <div class="title-copy">
-            <div class="title-headline">
-              <h1>Seal Mail</h1>
-              <div class="wallet-badges">
-                <span class="wallet-pill" title="Shells earned from deliveries, sushi &amp; farming">
-                  🐚 <strong id="shells-count">45</strong>
-                </span>
-                <span class="day-pill" id="day-count">Day 1</span>
+    <!-- Smooth door fade curtain -->
+    <div id="fade-curtain" class="fade-curtain"></div>
+
+    <!-- Cinematic Title Screen (live 3D Harbor Town orbiting behind!) -->
+    <div id="title-screen" class="title-screen">
+      <div class="title-hero-card">
+        <div class="hero-stamp">POSTMARK · HARBOR TOWN</div>
+        <h1 class="hero-logo">🦭 Seal Mail</h1>
+        <p class="hero-tagline">
+          A cozy 3D mail-delivery &amp; village-building adventure in a harbor inhabited entirely by cats and seals.
+        </p>
+        <div class="hero-actions">
+          <button id="btn-play-intro" class="hero-btn-primary">▶ Start Story (Intro Cutscene)</button>
+          <button id="btn-play-direct" class="hero-btn-secondary">Jump Straight to Harbor Town</button>
+        </div>
+        <p class="hero-hint">Drag mouse to orbit 3D camera · Scroll to zoom · Press F at any glowing door to walk inside</p>
+      </div>
+    </div>
+
+    <!-- Cinema Letterbox Bars & Storybook Cutscene Dialogue -->
+    <div id="letterbox-top" class="letterbox letterbox-top"></div>
+    <div id="letterbox-bottom" class="letterbox letterbox-bottom"></div>
+    <div id="cutscene-dialogue" class="cutscene-dialogue hidden">
+      <div class="dialogue-head">
+        <span id="cutscene-badge" class="dialogue-badge">🦭</span>
+        <strong id="cutscene-speaker">Harbor Town</strong>
+      </div>
+      <p id="cutscene-text" class="dialogue-text"></p>
+      <div class="dialogue-actions">
+        <button id="btn-cutscene-skip" class="btn-secondary">Skip</button>
+        <button id="btn-cutscene-next" class="btn-primary">Next ▸</button>
+      </div>
+    </div>
+
+    <!-- Gameplay HUD (hidden during title screen & cutscenes) -->
+    <div id="gameplay-hud" class="gameplay-hud hidden">
+      <header class="hud-top-left">
+        <div class="title-card">
+          <div class="title-row">
+            <span class="seal-icon" aria-hidden="true">🦭</span>
+            <div class="title-copy">
+              <div class="title-headline">
+                <h1>Seal Mail</h1>
+                <div class="wallet-badges">
+                  <span class="wallet-pill" title="Shells earned from deliveries, sushi &amp; farming">
+                    🐚 <strong id="shells-count">45</strong>
+                  </span>
+                  <span class="day-pill" id="day-count">Day 1</span>
+                </div>
               </div>
+              <div class="location-row">
+                <span class="location-badge" id="location-badge">📮 Harbor Town</span>
+                <span class="camera-hint">Drag to Orbit · Scroll Zoom</span>
+              </div>
+              <p class="subtitle" id="scene-subtitle">
+                Walk into any open door, check the Post Office board, or sail the Puddle Post!
+              </p>
             </div>
-            <p class="subtitle" id="scene-subtitle">
-              Deliver letters, serve nose-balanced sushi, farm crops &amp; sail the Puddle Post!
-            </p>
           </div>
         </div>
-        <div class="scene-tabs" id="scene-tabs" role="tablist" aria-label="Choose scene">
-          <button class="scene-tab active" data-scene="harbor" role="tab" aria-selected="true">
-            <span>📮</span> Harbor Town
+
+        <div id="active-job-banner" class="active-job-banner hidden">
+          <span>✨</span>
+          <span id="active-job-text"></span>
+        </div>
+      </header>
+
+      <aside class="hud-top-right">
+        <div class="top-controls">
+          <button id="btn-board" class="pill-btn accent-btn" title="Open Post Office Mail &amp; Freight Board (J)">
+            <span class="btn-emoji">📮</span>
+            <span>Mail Board</span>
           </button>
-          <button class="scene-tab" data-scene="bedroom" role="tab" aria-selected="false">
-            <span>🛏️</span> Bedroom
+          <button id="btn-tailor" class="pill-btn" title="Open Button &amp; Flipper Tailor Shop">
+            <span class="btn-emoji">👒</span>
+            <span>Tailor</span>
           </button>
-          <button class="scene-tab" data-scene="beach" role="tab" aria-selected="false">
-            <span>🏖️</span> Beach
+          <button id="btn-projects" class="pill-btn" title="Build Harbor Town Projects">
+            <span class="btn-emoji">🏗️</span>
+            <span>Build</span>
           </button>
-          <button class="scene-tab" data-scene="aquarium" role="tab" aria-selected="false">
-            <span>🎪</span> Aquarium
+          <button id="btn-next-day" class="pill-btn" title="Advance to Next Morning">
+            <span class="btn-emoji">🌅</span>
+            <span>Next Day</span>
+          </button>
+          <button id="btn-coat" class="pill-btn" title="Change seal fur coat (M)">
+            <span class="btn-emoji">🎨</span>
+            <span id="coat-label">Baby Harp</span>
+          </button>
+          <button id="btn-lamp" class="pill-btn" title="Toggle Harbor Day / Lantern Eve (L)">
+            <span class="btn-emoji">💡</span>
+            <span id="lamp-label">Harbor Day</span>
+          </button>
+          <button id="btn-audio" class="pill-btn" title="Toggle reactive piano &amp; seal sounds">
+            <span id="audio-emoji" class="btn-emoji">🔊</span>
+            <span id="audio-label">Sound</span>
+          </button>
+          <button id="btn-todo-toggle" class="pill-btn" title="Toggle Harbor Goals">
+            <span class="btn-emoji">📝</span>
+            <span id="todo-count">0/6</span>
           </button>
         </div>
-      </div>
 
-      <!-- Active Mail / Freight / Sushi Job Tracker -->
-      <div id="active-job-banner" class="active-job-banner hidden">
-        <span>✨</span>
-        <span id="active-job-text"></span>
-      </div>
-    </header>
-
-    <!-- Top-right Town Buttons & To-Do Notebook -->
-    <aside class="hud-top-right">
-      <div class="top-controls">
-        <button id="btn-board" class="pill-btn accent-btn" title="Open Post Office Mail &amp; Freight Board (J)">
-          <span class="btn-emoji">📮</span>
-          <span>Mail Board</span>
-        </button>
-        <button id="btn-tailor" class="pill-btn" title="Open Button &amp; Flipper Tailor Shop">
-          <span class="btn-emoji">👒</span>
-          <span>Tailor</span>
-        </button>
-        <button id="btn-projects" class="pill-btn" title="Build Harbor Town Projects">
-          <span class="btn-emoji">🏗️</span>
-          <span>Build</span>
-        </button>
-        <button id="btn-next-day" class="pill-btn" title="Sleep until next morning to grow watered crops">
-          <span class="btn-emoji">🌅</span>
-          <span>Next Day</span>
-        </button>
-        <button id="btn-coat" class="pill-btn" title="Change seal fur coat (M)">
-          <span class="btn-emoji">🎨</span>
-          <span id="coat-label">Baby Harp</span>
-        </button>
-        <button id="btn-lamp" class="pill-btn" title="Toggle time / lighting mode (L)">
-          <span class="btn-emoji">💡</span>
-          <span id="lamp-label">Harbor Day</span>
-        </button>
-        <button id="btn-audio" class="pill-btn" title="Toggle reactive piano &amp; seal sounds">
-          <span id="audio-emoji" class="btn-emoji">🔊</span>
-          <span id="audio-label">Sound</span>
-        </button>
-        <button id="btn-todo-toggle" class="pill-btn" title="Toggle Seal To-Do List">
-          <span class="btn-emoji">📝</span>
-          <span id="todo-count">0/6</span>
-        </button>
-      </div>
-
-      <div id="todo-card" class="todo-card">
-        <div class="todo-header">
-          <span class="todo-pin"></span>
-          <h2>To-Do (Very Important)</h2>
+        <div id="todo-card" class="todo-card">
+          <div class="todo-header">
+            <span class="todo-pin"></span>
+            <h2>Postie Journal</h2>
+          </div>
+          <ul id="todo-list" class="todo-list"></ul>
         </div>
-        <ul id="todo-list" class="todo-list"></ul>
-      </div>
-    </aside>
+      </aside>
 
-    <!-- Context prompt above action dock -->
-    <div id="context-pill" class="context-pill hidden"></div>
+      <div id="context-pill" class="context-pill hidden"></div>
 
-    <!-- Bottom interactive animation dock -->
-    <footer class="hud-bottom">
-      <div class="action-dock">
-        <div class="move-hint">
-          <kbd>WASD</kbd><span>Move/Sail</span>
-          <kbd>Shift</kbd><span>Slide</span>
-          <kbd>Space</kbd><span>Jump</span>
+      <footer class="hud-bottom">
+        <div class="action-dock">
+          <div class="move-hint">
+            <kbd>WASD</kbd><span>Move/Sail</span>
+            <kbd>Shift</kbd><span>Slide</span>
+            <kbd>Space</kbd><span>Jump</span>
+          </div>
+          <div class="divider"></div>
+          <div class="action-buttons" id="action-buttons">
+            <button class="act-btn" data-action="bark" title="Bark / Serve / Boat Bell (E)">
+              <span class="act-icon">📣</span>
+              <span class="act-name">Arf!</span>
+              <kbd>E</kbd>
+            </button>
+            <button class="act-btn" data-action="grab" title="Enter Door / Interact / Boat (F)">
+              <span class="act-icon">🚪</span>
+              <span class="act-name" id="grab-label">Act</span>
+              <kbd>F</kbd>
+            </button>
+            <button class="act-btn" data-action="callCat" title="Call Button the Calico Cat (G)">
+              <span class="act-icon">🐱</span>
+              <span class="act-name">Call Cat</span>
+              <kbd>G</kbd>
+            </button>
+            <button class="act-btn" data-action="bellySlap" title="Belly Slap (1)">
+              <span class="act-icon">🥁</span>
+              <span class="act-name">Slap</span>
+              <kbd>1</kbd>
+            </button>
+            <button class="act-btn" data-action="clap" title="Clap (2)">
+              <span class="act-icon">👏</span>
+              <span class="act-name">Clap</span>
+              <kbd>2</kbd>
+            </button>
+            <button class="act-btn" data-action="barrelRoll" title="Barrel Roll (3)">
+              <span class="act-icon">🌀</span>
+              <span class="act-name">Roll</span>
+              <kbd>3</kbd>
+            </button>
+            <button class="act-btn" data-action="banana" title="Banana Pose (4)">
+              <span class="act-icon">🍌</span>
+              <span class="act-name">Banana</span>
+              <kbd>4</kbd>
+            </button>
+            <button class="act-btn" data-action="spin" title="Belly Spin (5)">
+              <span class="act-icon">💫</span>
+              <span class="act-name">Spin</span>
+              <kbd>5</kbd>
+            </button>
+            <button class="act-btn" data-action="blorb" title="Blorb Nap (6)">
+              <span class="act-icon">🫧</span>
+              <span class="act-name">Blorb</span>
+              <kbd>6</kbd>
+            </button>
+          </div>
         </div>
-        <div class="divider"></div>
-        <div class="action-buttons" id="action-buttons">
-          <button class="act-btn" data-action="bark" title="Honk / Arf! (E)">
-            <span class="act-icon">📣</span>
-            <span class="act-name">Arf!</span>
-            <kbd>E</kbd>
-          </button>
-          <button class="act-btn" data-action="grab" title="Interact / Grab / Board Boat (F)">
-            <span class="act-icon">🐟</span>
-            <span class="act-name" id="grab-label">Act</span>
-            <kbd>F</kbd>
-          </button>
-          <button class="act-btn" data-action="callCat" title="Call Calico Cat Companion (G)">
-            <span class="act-icon">🐱</span>
-            <span class="act-name">Call Cat</span>
-            <kbd>G</kbd>
-          </button>
-          <button class="act-btn" data-action="bellySlap" title="Iconic Belly Slap (1)">
-            <span class="act-icon">🥁</span>
-            <span class="act-name">Belly Slap</span>
-            <kbd>1</kbd>
-          </button>
-          <button class="act-btn" data-action="clap" title="Happy Flipper Clap (2)">
-            <span class="act-icon">👏</span>
-            <span class="act-name">Clap</span>
-            <kbd>2</kbd>
-          </button>
-          <button class="act-btn" data-action="barrelRoll" title="Chonky Barrel Roll (3)">
-            <span class="act-icon">🌀</span>
-            <span class="act-name">Roll</span>
-            <kbd>3</kbd>
-          </button>
-          <button class="act-btn" data-action="banana" title="Banana Pose (4)">
-            <span class="act-icon">🍌</span>
-            <span class="act-name">Banana</span>
-            <kbd>4</kbd>
-          </button>
-          <button class="act-btn" data-action="spin" title="Belly Beyblade Spin (5)">
-            <span class="act-icon">💫</span>
-            <span class="act-name">Spin</span>
-            <kbd>5</kbd>
-          </button>
-          <button class="act-btn" data-action="blorb" title="Neckless Blorb Nap (6)">
-            <span class="act-icon">🫧</span>
-            <span class="act-name">Blorb</span>
-            <kbd>6</kbd>
-          </button>
-        </div>
-      </div>
-    </footer>
+      </footer>
+    </div>
 
     <!-- Storybook Paper Modal for Mail Board, Tailor & Town Projects -->
     <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
@@ -182,11 +204,6 @@
         </div>
         <div id="modal-body" class="modal-body"></div>
       </div>
-    </div>
-
-    <!-- Start / Audio Unlock gentle banner -->
-    <div id="welcome-toast" class="welcome-toast">
-      Welcome to Seal Mail! Visit the Post Office board (F) or hop aboard the Puddle Post boat ⛵
     </div>
 
     <script type="module" src="/src/main.js"></script>

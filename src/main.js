@@ -1,23 +1,22 @@
 import * as THREE from 'three';
 import './style.css';
-import { PALETTE } from './materials.js';
-import { createBedroom } from './bedroom.js';
-import { createBeachScene } from './scenes/beach.js';
-import { createAquariumScene } from './scenes/aquarium.js';
 import { createHarborScene } from './scenes/harbor.js';
+import { createInterior } from './interiors.js';
 import { createSeal } from './seal.js';
 import { createParticleSystem } from './particles.js';
 import { createSoundscape } from './audio.js';
 import { createEconomy } from './economy.js';
 import { createSealMailUI } from './ui.js';
+import { createCutsceneDirector, LIGHTHOUSE_CUTSCENE } from './cutscene.js';
 
 // =========================================================
-// 1. RENDERER, SCENE & TRUE ISOMETRIC ORTHOGRAPHIC CAMERA
+// 1. RENDERER, SCENE & FREE 3D THIRD-PERSON PERSPECTIVE CAMERA!
 // =========================================================
 const container = document.getElementById('canvas-container');
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(PALETTE.bgMorning);
+scene.background = new THREE.Color(0xd6eef6);
+scene.fog = new THREE.FogExp2(0xd6eef6, 0.0085);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -25,45 +24,40 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.06;
+renderer.toneMappingExposure = 1.08;
 container.appendChild(renderer.domElement);
 
-let zoomFrustum = 13.0;
-const aspect = window.innerWidth / window.innerHeight;
-const camera = new THREE.OrthographicCamera(
-  (-zoomFrustum * aspect) / 2,
-  (zoomFrustum * aspect) / 2,
-  zoomFrustum / 2,
-  -zoomFrustum / 2,
-  -45,
-  95
-);
-
-const ISO_OFFSET = new THREE.Vector3(18, 17.2, 18);
-const cameraFocus = new THREE.Vector3(0, 0.6, 0);
-camera.position.copy(cameraFocus).add(ISO_OFFSET);
-camera.lookAt(cameraFocus);
-
-function updateCameraProjection() {
-  const a = window.innerWidth / window.innerHeight;
-  camera.left = (-zoomFrustum * a) / 2;
-  camera.right = (zoomFrustum * a) / 2;
-  camera.top = zoomFrustum / 2;
-  camera.bottom = -zoomFrustum / 2;
-  camera.updateProjectionMatrix();
-}
+const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.2, 260);
+const camState = {
+  yaw: 0.35,
+  pitch: 0.56,
+  distance: 10.5,
+  targetYaw: 0.35,
+  targetPitch: 0.56,
+  targetDistance: 10.5,
+  lookAt: new THREE.Vector3(0, 1.0, -3.5),
+  dragging: false,
+  dragMoved: false,
+  lastX: 0,
+  lastY: 0,
+};
 
 window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
-  updateCameraProjection();
 });
 
 window.addEventListener(
   'wheel',
   (e) => {
-    if (ui?.isOpen()) return;
-    zoomFrustum = THREE.MathUtils.clamp(zoomFrustum + e.deltaY * 0.009, 6.2, 22.0);
-    updateCameraProjection();
+    if (ui?.isOpen() || director?.isBlockingGameplay()) return;
+    const maxDist = activeWorld?.isInterior ? 11.5 : 22.0;
+    camState.targetDistance = THREE.MathUtils.clamp(
+      camState.targetDistance + e.deltaY * 0.01,
+      4.2,
+      maxDist
+    );
   },
   { passive: true }
 );
@@ -71,65 +65,61 @@ window.addEventListener(
 // =========================================================
 // 2. WARM STORYBOOK LIGHTING
 // =========================================================
-const hemiLight = new THREE.HemisphereLight(0xfffaf0, 0xd9c2a8, 0.9);
+const hemiLight = new THREE.HemisphereLight(0xf6fbff, 0xdccbb2, 0.94);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xfff5dc, 1.6);
-sunLight.position.set(-14, 22, 11);
+const sunLight = new THREE.DirectionalLight(0xfff6df, 1.65);
+sunLight.position.set(-14, 24, 12);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.width = 2048;
 sunLight.shadow.mapSize.height = 2048;
 sunLight.shadow.camera.near = 1;
-sunLight.shadow.camera.far = 65;
-sunLight.shadow.camera.left = -20;
-sunLight.shadow.camera.right = 20;
-sunLight.shadow.camera.top = 20;
-sunLight.shadow.camera.bottom = -20;
+sunLight.shadow.camera.far = 75;
+sunLight.shadow.camera.left = -22;
+sunLight.shadow.camera.right = 22;
+sunLight.shadow.camera.top = 22;
+sunLight.shadow.camera.bottom = -22;
 sunLight.shadow.bias = -0.0005;
 sunLight.shadow.normalBias = 0.03;
 scene.add(sunLight);
 
-const fillLight = new THREE.DirectionalLight(0xffe6cc, 0.36);
+const fillLight = new THREE.DirectionalLight(0xffe6cc, 0.38);
 fillLight.position.set(12, 10, 14);
 scene.add(fillLight);
 
 // =========================================================
-// 3. SEAL, ECONOMY, PARTICLES, AUDIO & MULTI-SCENE MANAGER
+// 3. CORE SYSTEMS: ECONOMY, SEAL, HARBOR TOWN & INTERIORS!
 // =========================================================
 const economy = createEconomy();
 const seal = createSeal(scene);
 const particles = createParticleSystem(scene);
 const audio = createSoundscape();
 
-// Apply persisted Button & Flipper Tailor outfits right on boot!
 seal.setOutfits(economy.state.equipped);
 
-const SCENE_FACTORIES = {
-  harbor: () => createHarborScene(economy),
-  bedroom: createBedroom,
-  beach: createBeachScene,
-  aquarium: createAquariumScene,
-};
-
-const completedTodos = new Set();
-const sceneCache = {};
+const harborWorld = createHarborScene(economy);
+const interiorCache = {};
 let activeWorld = null;
 let altLightingOn = false;
-let launchedFromPier = false;
+let transitioning = false;
+let lighthouseCutscenePlayed = economy.state.deliveriesCount > 0;
 
+const gameplayHud = document.getElementById('gameplay-hud');
+const fadeCurtain = document.getElementById('fade-curtain');
+const locationBadgeEl = document.getElementById('location-badge');
 const subtitleEl = document.getElementById('scene-subtitle');
 const todoListEl = document.getElementById('todo-list');
 const todoCountEl = document.getElementById('todo-count');
 const todoCardEl = document.getElementById('todo-card');
 const coatLabelEl = document.getElementById('coat-label');
 const lampLabelEl = document.getElementById('lamp-label');
-const grabLabelEl = document.getElementById('grab-label');
+
+const completedTodos = new Set();
 
 function renderTodos() {
-  if (!activeWorld) return;
   todoListEl.innerHTML = '';
   let doneCount = 0;
-  activeWorld.todos.forEach((item) => {
+  harborWorld.todos.forEach((item) => {
     const isDone = completedTodos.has(item.id);
     if (isDone) doneCount++;
     const li = document.createElement('li');
@@ -137,12 +127,11 @@ function renderTodos() {
     li.innerHTML = `<span class="todo-check">${isDone ? '✓' : '○'}</span><span class="todo-text">${item.text}</span>`;
     todoListEl.appendChild(li);
   });
-  todoCountEl.textContent = `${doneCount}/${activeWorld.todos.length}`;
+  todoCountEl.textContent = `${doneCount}/${harborWorld.todos.length}`;
 }
 
 function completeTodo(id) {
-  if (!activeWorld) return;
-  const exists = activeWorld.todos.some((t) => t.id === id);
+  const exists = harborWorld.todos.some((t) => t.id === id);
   if (!exists || completedTodos.has(id)) return;
   completedTodos.add(id);
   renderTodos();
@@ -150,12 +139,27 @@ function completeTodo(id) {
   const pos = seal.getHeadWorldPosition();
   particles.spawnHearts(pos.x, pos.y + 0.15, pos.z, 5);
   particles.spawnStars(pos.x, pos.y + 0.2, pos.z, 6);
+
+  // Trigger the proposal's iconic Lighthouse Lighting Up story cutscene after first delivery!
+  if (id === 'harbor_mail' && !lighthouseCutscenePlayed && !activeWorld?.isInterior) {
+    lighthouseCutscenePlayed = true;
+    setTimeout(() => {
+      if (!activeWorld?.isInterior && !ui.isOpen()) {
+        gameplayHud.classList.add('hidden');
+        director.startCutscene(LIGHTHOUSE_CUTSCENE, () => {
+          gameplayHud.classList.remove('hidden');
+        });
+      }
+    }, 900);
+  }
 }
 
 function applyWorldLighting() {
   if (!activeWorld) return;
   const preset = activeWorld.getLighting(altLightingOn);
   scene.background.setHex(preset.bg);
+  scene.fog.color.setHex(preset.bg);
+  scene.fog.density = activeWorld.isInterior ? 0.0 : altLightingOn ? 0.012 : 0.0075;
   sunLight.color.setHex(preset.sunColor);
   sunLight.intensity = preset.sunIntensity;
   hemiLight.color.setHex(preset.hemiSky);
@@ -164,8 +168,83 @@ function applyWorldLighting() {
   lampLabelEl.textContent = preset.modeLabel;
 }
 
+function mountWorld(world, spawnOverride = null) {
+  if (activeWorld) {
+    if (activeWorld.boat) activeWorld.boat.piloted = false;
+    scene.remove(activeWorld.roomGroup);
+  }
+  particles.clear();
+  activeWorld = world;
+  scene.add(activeWorld.roomGroup);
+  applyWorldLighting();
+
+  const sp = spawnOverride || activeWorld.spawn;
+  seal.resetToSpawn(sp.x, sp.y, sp.z, sp.yaw);
+  // Keep nose cargo if delivering mail!
+  if (economy.state.activeJob?.phase === 'dropoff' && economy.state.activeJob.kind === 'mail') {
+    seal.setNoseCargo({ kind: 'mail' });
+  }
+
+  locationBadgeEl.textContent = activeWorld.isInterior ? `🏠 ${activeWorld.name}` : '📮 Harbor Town';
+  subtitleEl.textContent = activeWorld.subtitle;
+
+  if (activeWorld.isInterior) {
+    camState.targetYaw = 0;
+    camState.targetPitch = 0.62;
+    camState.targetDistance = 8.4;
+  } else {
+    camState.targetDistance = 10.8;
+    camState.targetPitch = 0.52;
+  }
+}
+
+function transitionTo(fn) {
+  if (transitioning) return;
+  transitioning = true;
+  fadeCurtain.classList.add('active');
+  audio.playLampClick();
+  setTimeout(() => {
+    fn();
+    setTimeout(() => {
+      fadeCurtain.classList.remove('active');
+      transitioning = false;
+    }, 110);
+  }, 260);
+}
+
+function enterInterior(door) {
+  transitionTo(() => {
+    const exitPos = { x: door.x, y: door.id === 'island_hut' ? 0.36 : 0.46, z: door.z + 0.35, yaw: door.exitYaw };
+    if (!interiorCache[door.id]) {
+      interiorCache[door.id] = createInterior(door.id, economy, exitPos);
+    } else {
+      interiorCache[door.id].exitDoorPos = exitPos;
+    }
+    mountWorld(interiorCache[door.id]);
+    showSpeechBubble(`WELCOME TO ${door.name.toUpperCase()}!`);
+  });
+}
+
+function exitInterior() {
+  if (!activeWorld?.isInterior) return;
+  const returnPos = activeWorld.exitDoorPos || harborWorld.spawn;
+  transitionTo(() => {
+    mountWorld(harborWorld, returnPos);
+  });
+}
+
+function advanceNextDay() {
+  const res = economy.advanceDay();
+  harborWorld.refreshFarmVisuals();
+  ui.refreshHud();
+  audio.playTodoChime();
+  const extra = res.marketBonus > 0 ? ` (+${res.marketBonus} 🐚 market!)` : '';
+  const grown = res.grewCount > 0 ? ` ${res.grewCount} crops ripened!` : '';
+  showSpeechBubble(`GOOD MORNING DAY ${res.day}!${grown}${extra}`);
+}
+
 // =========================================================
-// 4. FLOATING SPEECH BUBBLES & SEAL MAIL MODAL UI
+// 4. SPEECH BUBBLES, MODALS & CUTSCENE DIRECTOR
 // =========================================================
 const speechLayer = document.getElementById('speech-layer');
 
@@ -173,6 +252,7 @@ function showSpeechBubble(text, worldPos = null) {
   const pos = worldPos ? worldPos.clone() : seal.getHeadWorldPosition();
   pos.y += 0.55;
   const projected = pos.project(camera);
+  if (projected.z > 1) return;
   const sx = (projected.x * 0.5 + 0.5) * window.innerWidth;
   const sy = (-projected.y * 0.5 + 0.5) * window.innerHeight;
 
@@ -182,25 +262,19 @@ function showSpeechBubble(text, worldPos = null) {
   bubble.style.left = `${sx}px`;
   bubble.style.top = `${sy}px`;
   speechLayer.appendChild(bubble);
-
-  setTimeout(() => {
-    bubble.remove();
-  }, 1150);
+  setTimeout(() => bubble.remove(), 1150);
 }
 
 const ui = createSealMailUI(economy, {
   onJobAccepted: (job) => {
     audio.playStageBell();
     showSpeechBubble(`ACCEPTED: ${job.badge.toUpperCase()}!`);
-    if (activeWorld?.id !== 'harbor') switchScene('harbor');
   },
   onJobAbandoned: () => {
     seal.setNoseCargo(null);
-    activeWorld?.boat?.setCargoCount?.(0);
+    harborWorld.boat.setCargoCount(0);
   },
-  onBoardRefreshed: () => {
-    audio.playMischiefPlink();
-  },
+  onBoardRefreshed: () => audio.playMischiefPlink(),
   onOutfitChanged: (res) => {
     seal.setOutfits(economy.state.equipped);
     audio.playTodoChime();
@@ -211,10 +285,19 @@ const ui = createSealMailUI(economy, {
   },
   onProjectBuilt: (proj) => {
     audio.playAudienceCheer();
-    activeWorld?.refreshProjectVisuals?.();
-    activeWorld?.refreshFarmVisuals?.();
+    harborWorld.refreshProjectVisuals();
+    harborWorld.refreshFarmVisuals();
     particles.spawnConfetti(seal.state.x, seal.state.y + 1.4, seal.state.z, 24);
     showSpeechBubble(`BUILT ${proj.name.toUpperCase()}!!`);
+  },
+});
+
+const director = createCutsceneDirector({
+  onUnlockAudio: () => audio.unlock(),
+  onAdvanceBeep: () => audio.playMischiefPlink(),
+  onGameplayStart: () => {
+    gameplayHud.classList.remove('hidden');
+    audio.playTodoChime();
   },
 });
 
@@ -226,79 +309,17 @@ const sceneCtx = {
   completeTodo,
   cycleSealCoat,
   toggleSceneLighting,
+  enterInterior,
+  exitInterior,
+  advanceNextDay,
   openModal: (tab) => ui.openModal(tab),
   refreshHud: () => ui.refreshHud(),
-  markPierLaunch: () => {
-    launchedFromPier = true;
-  },
 };
 
-function switchScene(sceneId) {
-  if (!SCENE_FACTORIES[sceneId]) return;
-  if (activeWorld && activeWorld.id === sceneId) return;
-
-  if (activeWorld) {
-    if (activeWorld.boat) activeWorld.boat.piloted = false;
-    if (seal.state.heldProp) {
-      const p = seal.state.heldProp;
-      p.held = false;
-      activeWorld.roomGroup.add(p.mesh);
-      p.mesh.position.set(seal.state.x, p.baseY, seal.state.z);
-    }
-    if (seal.state.wornProp) {
-      const p = seal.state.wornProp;
-      p.held = false;
-      activeWorld.roomGroup.add(p.mesh);
-      p.mesh.position.set(seal.state.x, p.baseY, seal.state.z);
-    }
-    scene.remove(activeWorld.roomGroup);
-  }
-
-  particles.clear();
-
-  if (!sceneCache[sceneId]) {
-    sceneCache[sceneId] = SCENE_FACTORIES[sceneId]();
-  }
-  activeWorld = sceneCache[sceneId];
-  scene.add(activeWorld.roomGroup);
-
-  altLightingOn = false;
-  launchedFromPier = false;
-  applyWorldLighting();
-
-  // Slightly wider default zoom for the expansive Harbor Town!
-  zoomFrustum = sceneId === 'harbor' ? 14.5 : 11.4;
-  updateCameraProjection();
-
-  const sp = activeWorld.spawn;
-  seal.resetToSpawn(sp.x, sp.y, sp.z, sp.yaw);
-  grabLabelEl.textContent = 'Act';
-  subtitleEl.textContent = activeWorld.subtitle;
-
-  document.querySelectorAll('.scene-tab').forEach((tab) => {
-    const isAct = tab.dataset.scene === sceneId;
-    tab.classList.toggle('active', isAct);
-    tab.setAttribute('aria-selected', String(isAct));
-  });
-
-  renderTodos();
-  ui.refreshHud();
-  particles.spawnStars(sp.x, sp.y + 0.6, sp.z, 8);
-}
-
 // =========================================================
-// 5. INPUT HANDLING & ACTIONS
+// 5. INPUT HANDLING + SMOOTH MOUSE-DRAG 3D CAMERA ORBIT!
 // =========================================================
 const keys = {};
-const welcomeToast = document.getElementById('welcome-toast');
-let welcomed = false;
-
-function dismissWelcome() {
-  if (welcomed) return;
-  welcomed = true;
-  audio.unlock();
-  welcomeToast.classList.add('fade-out');
-}
 
 function flashActionBtn(actionName) {
   const btn = document.querySelector(`.act-btn[data-action="${actionName}"]`);
@@ -308,7 +329,6 @@ function flashActionBtn(actionName) {
 }
 
 function cycleSealCoat() {
-  dismissWelcome();
   const coat = seal.cycleCoat();
   coatLabelEl.textContent = coat.name;
   audio.playMischiefPlink();
@@ -318,15 +338,12 @@ function cycleSealCoat() {
 }
 
 function toggleSceneLighting() {
-  dismissWelcome();
   altLightingOn = !altLightingOn;
   applyWorldLighting();
   audio.playLampClick();
-  activeWorld?.onLightingToggled?.(altLightingOn, sceneCtx);
 }
 
 function triggerBark() {
-  dismissWelcome();
   flashActionBtn('bark');
   seal.startAction('bark', {
     onBark: (word) => {
@@ -334,125 +351,18 @@ function triggerBark() {
       showSpeechBubble(word);
       const hp = seal.getHeadWorldPosition();
       particles.spawnNote(hp.x, hp.y, hp.z);
-
       activeWorld?.onBark?.(seal.state, sceneCtx);
-
-      const s = seal.state;
-      activeWorld?.props.forEach((p) => {
-        if (p.held) return;
-        const dx = p.mesh.position.x - s.x;
-        const dz = p.mesh.position.z - s.z;
-        const d = Math.hypot(dx, dz);
-        if (d < 2.1 && d > 0.01) {
-          p.vy = Math.max(p.vy, 2.2);
-          p.vx += (dx / d) * 1.1;
-          p.vz += (dz / d) * 1.1;
-          if (p.squeaky) audio.playSqueak();
-        }
-      });
     },
   });
 }
 
-function findNearestInteractable() {
-  if (!activeWorld) return null;
-  const s = seal.state;
-
-  const custom = activeWorld.findCustomInteractable?.(s);
-  if (custom) return custom;
-
-  const forwardX = Math.sin(s.yaw);
-  const forwardZ = Math.cos(s.yaw);
-  const noseX = s.x + forwardX * 0.55;
-  const noseZ = s.z + forwardZ * 0.55;
-
-  let bestProp = null;
-  let bestDist = 1.28;
-  for (const p of activeWorld.props) {
-    if (p.held || !p.grabbable) continue;
-    const d = Math.hypot(p.mesh.position.x - noseX, p.mesh.position.z - noseZ);
-    if (d < bestDist) {
-      bestDist = d;
-      bestProp = p;
-    }
-  }
-  if (bestProp) {
-    return {
-      type: 'prop',
-      prop: bestProp,
-      label: bestProp.wearable
-        ? `Press F to wear ${bestProp.name}`
-        : `Press F to grab ${bestProp.name}`,
-    };
-  }
-  return null;
-}
-
-function triggerGrabOrBoop() {
-  dismissWelcome();
+function triggerInteract() {
   flashActionBtn('grab');
-  const s = seal.state;
-
-  if (s.heldProp) {
-    const p = s.heldProp;
-    s.heldProp = null;
-    p.held = false;
-    const worldPos = new THREE.Vector3();
-    p.mesh.getWorldPosition(worldPos);
-    activeWorld.roomGroup.attach(p.mesh);
-    p.mesh.position.copy(worldPos);
-    p.vx = Math.sin(s.yaw) * 2.2;
-    p.vz = Math.cos(s.yaw) * 2.2;
-    p.vy = 2.0;
-    audio.playMischiefPlink();
-    grabLabelEl.textContent = 'Act';
+  const near = activeWorld?.findCustomInteractable?.(seal.state);
+  if (near) {
+    activeWorld.onCustomInteract?.(near, sceneCtx);
     return;
   }
-
-  const target = findNearestInteractable();
-  if (target && target.type !== 'prop') {
-    activeWorld.onCustomInteract?.(target, sceneCtx);
-    return;
-  }
-
-  if (target?.type === 'prop') {
-    const p = target.prop;
-    if (p.wearable) {
-      if (s.wornProp === p) return;
-      if (s.wornProp) {
-        const old = s.wornProp;
-        old.held = false;
-        activeWorld.roomGroup.add(old.mesh);
-        old.mesh.position.set(s.x, old.baseY, s.z);
-      }
-      p.held = true;
-      s.wornProp = p;
-      seal.hatSocket.add(p.mesh);
-      p.mesh.position.set(0, 0, 0);
-      p.mesh.rotation.set(0, 0, 0);
-      audio.playTodoChime();
-      particles.spawnStars(s.x, s.y + 0.9, s.z, 9);
-      showSpeechBubble('SO FANCY!');
-      activeWorld.onPropWorn?.(p, sceneCtx);
-      return;
-    }
-
-    p.held = true;
-    s.heldProp = p;
-    seal.mouthSocket.add(p.mesh);
-    p.mesh.position.set(0, 0, 0);
-    p.mesh.rotation.set(0, Math.PI / 2, 0);
-    if (p.squeaky) audio.playSqueak();
-    else audio.playMischiefPlink();
-    particles.spawnHearts(s.x, s.y + 0.65, s.z, 3);
-    grabLabelEl.textContent = 'Drop';
-
-    if (p.id.toLowerCase().includes('fibsh')) showSpeechBubble('GOT FIBSH!');
-    else if (p.squeaky) showSpeechBubble('SQUEAK!');
-    activeWorld.onPropGrabbed?.(p, sceneCtx);
-    return;
-  }
-
   seal.startAction('boop');
   audio.playMischiefPlink();
   const hp = seal.getHeadWorldPosition();
@@ -460,29 +370,17 @@ function triggerGrabOrBoop() {
 }
 
 function triggerNamedAction(name) {
-  dismissWelcome();
   flashActionBtn(name);
-
-  if (name === 'bark') {
-    triggerBark();
-    return;
-  }
-  if (name === 'grab') {
-    triggerGrabOrBoop();
-    return;
-  }
+  if (name === 'bark') return triggerBark();
+  if (name === 'grab') return triggerInteract();
   if (name === 'callCat') {
-    if (activeWorld?.callCompanion) {
-      activeWorld.callCompanion(seal.state, sceneCtx);
-    } else {
-      showSpeechBubble('Visit Harbor Town to hang with Button the Cat! 🐱');
-    }
+    if (activeWorld?.callCompanion) activeWorld.callCompanion(seal.state, sceneCtx);
+    else showSpeechBubble('Button is waiting outside in Harbor Town! 🐱');
     return;
   }
 
   seal.startAction(name);
   const s = seal.state;
-
   if (name === 'clap') particles.spawnHearts(s.x, s.y + 0.65, s.z, 3);
   else if (name === 'barrelRoll') {
     audio.playMischiefPlink();
@@ -493,19 +391,25 @@ function triggerNamedAction(name) {
   } else if (name === 'spin') {
     audio.playJump(false);
     particles.spawnStars(s.x, s.y + 0.4, s.z, 6);
-  } else if (name === 'blorb') {
-    if (s.mode === 'blorb') {
-      audio.playSnore();
-      showSpeechBubble('blorb...');
-    }
+  } else if (name === 'blorb' && s.mode === 'blorb') {
+    audio.playSnore();
+    showSpeechBubble('blorb...');
   }
-
-  activeWorld?.onTrickPerformed?.(name, s, sceneCtx);
 }
 
 window.addEventListener('keydown', (e) => {
-  dismissWelcome();
   const code = e.code;
+
+  if (director.mode === 'cutscene') {
+    if (code === 'Space' || code === 'Enter') {
+      e.preventDefault();
+      director.advanceShot();
+    } else if (code === 'Escape') {
+      director.finishCutscene();
+    }
+    return;
+  }
+  if (director.isBlockingGameplay()) return;
 
   if (code === 'Escape' && ui.isOpen()) {
     ui.closeModal();
@@ -518,7 +422,6 @@ window.addEventListener('keydown', (e) => {
   if (code === 'Space') {
     e.preventDefault();
     if (activeWorld?.boat?.piloted) {
-      // Leap stylishly off the cargo boat straight into the harbor!
       activeWorld.boat.piloted = false;
       seal.state.vy = 5.5;
       seal.state.grounded = false;
@@ -536,126 +439,65 @@ window.addEventListener('keydown', (e) => {
         particles.spawnSplash(seal.state.x, seal.state.waterLevel, seal.state.z, 14, 1.15);
       },
       onBedBounce: () => {
-        activeWorld?.triggerBedBounce?.(1.3);
         audio.playJump(true);
         particles.spawnStars(seal.state.x, seal.state.y + 0.4, seal.state.z, 8);
         showSpeechBubble('BOING!!');
-        if (activeWorld?.id === 'bedroom') completeTodo('bedBounce');
-        if (activeWorld?.id === 'beach') launchedFromPier = true;
       },
     });
-  } else if (code === 'KeyE' || code === 'KeyH') {
-    triggerBark();
-  } else if (code === 'KeyF') {
-    triggerGrabOrBoop();
-  } else if (code === 'KeyG') {
-    triggerNamedAction('callCat');
-  } else if (code === 'KeyJ') {
-    ui.openModal('board');
-  } else if (code === 'Digit1' || code === 'KeyB') {
-    triggerNamedAction('bellySlap');
-  } else if (code === 'Digit2' || code === 'KeyC') {
-    triggerNamedAction('clap');
-  } else if (code === 'Digit3' || code === 'KeyR') {
-    triggerNamedAction('barrelRoll');
-  } else if (code === 'Digit4' || code === 'KeyV') {
-    triggerNamedAction('banana');
-  } else if (code === 'Digit5' || code === 'KeyT') {
-    triggerNamedAction('spin');
-  } else if (code === 'Digit6' || code === 'KeyZ') {
-    triggerNamedAction('blorb');
-  } else if (code === 'KeyM') {
-    cycleSealCoat();
-  } else if (code === 'KeyL') {
-    toggleSceneLighting();
-  }
+  } else if (code === 'KeyE' || code === 'KeyH') triggerBark();
+  else if (code === 'KeyF') triggerInteract();
+  else if (code === 'KeyG') triggerNamedAction('callCat');
+  else if (code === 'KeyJ') ui.openModal('board');
+  else if (code === 'Digit1' || code === 'KeyB') triggerNamedAction('bellySlap');
+  else if (code === 'Digit2' || code === 'KeyC') triggerNamedAction('clap');
+  else if (code === 'Digit3' || code === 'KeyR') triggerNamedAction('barrelRoll');
+  else if (code === 'Digit4' || code === 'KeyV') triggerNamedAction('banana');
+  else if (code === 'Digit5' || code === 'KeyT') triggerNamedAction('spin');
+  else if (code === 'Digit6' || code === 'KeyZ') triggerNamedAction('blorb');
+  else if (code === 'KeyM') cycleSealCoat();
+  else if (code === 'KeyL') toggleSceneLighting();
 });
 
 window.addEventListener('keyup', (e) => {
   keys[e.code] = false;
 });
 
-// Wire up HUD buttons
-document.querySelectorAll('.scene-tab').forEach((tab) => {
-  tab.addEventListener('click', (e) => {
-    e.stopPropagation();
-    dismissWelcome();
-    audio.playTodoChime();
-    switchScene(tab.dataset.scene);
-  });
-});
-
-document.querySelectorAll('.act-btn').forEach((btn) => {
-  btn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    triggerNamedAction(btn.dataset.action);
-  });
-});
-
-document.getElementById('btn-board').addEventListener('click', (e) => {
-  e.stopPropagation();
-  dismissWelcome();
-  ui.openModal('board');
-});
-
-document.getElementById('btn-tailor').addEventListener('click', (e) => {
-  e.stopPropagation();
-  dismissWelcome();
-  ui.openModal('tailor');
-});
-
-document.getElementById('btn-projects').addEventListener('click', (e) => {
-  e.stopPropagation();
-  dismissWelcome();
-  ui.openModal('projects');
-});
-
-document.getElementById('btn-next-day').addEventListener('click', (e) => {
-  e.stopPropagation();
-  dismissWelcome();
-  const res = economy.advanceDay();
-  activeWorld?.refreshFarmVisuals?.();
-  ui.refreshHud();
-  audio.playTodoChime();
-  const extra = res.marketBonus > 0 ? ` (+${res.marketBonus} 🐚 market!)` : '';
-  const grown = res.grewCount > 0 ? ` ${res.grewCount} crops ripened!` : '';
-  showSpeechBubble(`GOOD MORNING DAY ${res.day}!${grown}${extra}`);
-});
-
-document.getElementById('btn-coat').addEventListener('click', (e) => {
-  e.stopPropagation();
-  cycleSealCoat();
-});
-
-document.getElementById('btn-lamp').addEventListener('click', (e) => {
-  e.stopPropagation();
-  toggleSceneLighting();
-});
-
-const audioEmojiEl = document.getElementById('audio-emoji');
-const audioLabelEl = document.getElementById('audio-label');
-document.getElementById('btn-audio').addEventListener('click', (e) => {
-  e.stopPropagation();
-  dismissWelcome();
-  const nextMuted = audio.setMuted(!audio.isMuted());
-  audioEmojiEl.textContent = nextMuted ? '🔇' : '🔊';
-  audioLabelEl.textContent = nextMuted ? 'Muted' : 'Sound';
-});
-
-document.getElementById('btn-todo-toggle').addEventListener('click', (e) => {
-  e.stopPropagation();
-  todoCardEl.classList.toggle('collapsed');
-});
-
+// Mouse Drag to Orbit 3D Camera + Quick Click to Pet Seal / Bark!
 const raycaster = new THREE.Raycaster();
 const pointerNDC = new THREE.Vector2();
+
 renderer.domElement.addEventListener('pointerdown', (e) => {
-  if (ui.isOpen()) return;
-  dismissWelcome();
+  if (ui.isOpen() || director.isBlockingGameplay()) return;
+  camState.dragging = true;
+  camState.dragMoved = false;
+  camState.lastX = e.clientX;
+  camState.lastY = e.clientY;
+});
+
+window.addEventListener('pointermove', (e) => {
+  if (!camState.dragging) return;
+  const dx = e.clientX - camState.lastX;
+  const dy = e.clientY - camState.lastY;
+  camState.lastX = e.clientX;
+  camState.lastY = e.clientY;
+  if (Math.hypot(dx, dy) > 2) camState.dragMoved = true;
+
+  camState.targetYaw -= dx * 0.0068;
+  const minPitch = activeWorld?.isInterior ? 0.35 : 0.2;
+  const maxPitch = activeWorld?.isInterior ? 0.95 : 1.08;
+  camState.targetPitch = THREE.MathUtils.clamp(camState.targetPitch + dy * 0.0055, minPitch, maxPitch);
+});
+
+window.addEventListener('pointerup', (e) => {
+  if (!camState.dragging) return;
+  camState.dragging = false;
+  if (camState.dragMoved || ui.isOpen() || director.isBlockingGameplay()) return;
+
   if (e.button === 2) {
-    triggerGrabOrBoop();
+    triggerInteract();
     return;
   }
+
   pointerNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
   pointerNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(pointerNDC, camera);
@@ -671,8 +513,31 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
 });
 renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 
+// Wire HUD buttons
+document.querySelectorAll('.act-btn').forEach((btn) => {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    triggerNamedAction(btn.dataset.action);
+  });
+});
+document.getElementById('btn-board').addEventListener('click', () => ui.openModal('board'));
+document.getElementById('btn-tailor').addEventListener('click', () => ui.openModal('tailor'));
+document.getElementById('btn-projects').addEventListener('click', () => ui.openModal('projects'));
+document.getElementById('btn-next-day').addEventListener('click', () => advanceNextDay());
+document.getElementById('btn-coat').addEventListener('click', () => cycleSealCoat());
+document.getElementById('btn-lamp').addEventListener('click', () => toggleSceneLighting());
+document.getElementById('btn-todo-toggle').addEventListener('click', () => todoCardEl.classList.toggle('collapsed'));
+
+const audioEmojiEl = document.getElementById('audio-emoji');
+const audioLabelEl = document.getElementById('audio-label');
+document.getElementById('btn-audio').addEventListener('click', () => {
+  const nextMuted = audio.setMuted(!audio.isMuted());
+  audioEmojiEl.textContent = nextMuted ? '🔇' : '🔊';
+  audioLabelEl.textContent = nextMuted ? 'Muted' : 'Sound';
+});
+
 // =========================================================
-// 6. SEAL PHYSICS, WATER SWIMMING & COLLISION ENGINE
+// 6. CAMERA-RELATIVE MOVEMENT, WATER SWIMMING & COLLISION
 // =========================================================
 const SEAL_RADIUS = 0.44;
 const GRAVITY = 16.5;
@@ -680,9 +545,7 @@ const GRAVITY = 16.5;
 function getWaterZoneAt(x, z) {
   if (!activeWorld) return null;
   for (const w of activeWorld.waterZones) {
-    if (x >= w.minX && x <= w.maxX && z >= w.minZ && z <= w.maxZ) {
-      return w;
-    }
+    if (x >= w.minX && x <= w.maxX && z >= w.minZ && z <= w.maxZ) return w;
   }
   return null;
 }
@@ -707,14 +570,12 @@ function getSurfaceUnder(x, z, currentY) {
 function resolveSolidCollisions(x, z, y, radius) {
   let nx = x;
   let nz = z;
-
   const limit = activeWorld.ROOM_HALF - radius;
   nx = THREE.MathUtils.clamp(nx, -limit, limit);
   nz = THREE.MathUtils.clamp(nz, -limit, limit);
 
   for (const s of activeWorld.surfaces) {
     if (s.walkable && y >= s.height - 0.55) continue;
-
     const closestX = THREE.MathUtils.clamp(nx, s.minX, s.maxX);
     const closestZ = THREE.MathUtils.clamp(nz, s.minZ, s.maxZ);
     const dx = nx - closestX;
@@ -728,43 +589,51 @@ function resolveSolidCollisions(x, z, y, radius) {
         nx += (dx / dist) * push;
         nz += (dz / dist) * push;
       } else {
-        const dLeft = Math.abs(nx - s.minX);
-        const dRight = Math.abs(s.maxX - nx);
-        const dTop = Math.abs(nz - s.minZ);
-        const dBot = Math.abs(s.maxZ - nz);
-        const m = Math.min(dLeft, dRight, dTop, dBot);
-        if (m === dLeft) nx = s.minX - radius;
-        else if (m === dRight) nx = s.maxX + radius;
-        else if (m === dTop) nz = s.minZ - radius;
+        const dL = Math.abs(nx - s.minX);
+        const dR = Math.abs(s.maxX - nx);
+        const dT = Math.abs(nz - s.minZ);
+        const dB = Math.abs(s.maxZ - nz);
+        const m = Math.min(dL, dR, dT, dB);
+        if (m === dL) nx = s.minX - radius;
+        else if (m === dR) nx = s.maxX + radius;
+        else if (m === dT) nz = s.minZ - radius;
         else nz = s.maxZ + radius;
       }
-
-      if (s.id === 'plant') activeWorld.triggerPlantSway?.(0.7);
     }
   }
-
   return { x: nx, z: nz };
 }
 
-function readMoveInput() {
-  if (ui.isOpen()) return { moveX: 0, moveZ: 0, slide: false };
-  let inUp = 0;
-  let inRight = 0;
-  if (keys['KeyW'] || keys['ArrowUp']) inUp += 1;
-  if (keys['KeyS'] || keys['ArrowDown']) inUp -= 1;
-  if (keys['KeyD'] || keys['ArrowRight']) inRight += 1;
-  if (keys['KeyA'] || keys['ArrowLeft']) inRight -= 1;
-
-  const invSqrt2 = Math.SQRT1_2;
-  let moveX = (-inUp + inRight) * invSqrt2;
-  let moveZ = (-inUp - inRight) * invSqrt2;
-  const moveLen = Math.hypot(moveX, moveZ);
-  if (moveLen > 1) {
-    moveX /= moveLen;
-    moveZ /= moveLen;
+/**
+ * Computes camera-relative world movement direction from WASD so steering
+ * ALWAYS matches whatever angle you orbited the 3D camera to!
+ */
+function readCameraRelativeInput() {
+  if (ui.isOpen() || director.isBlockingGameplay() || transitioning) {
+    return { moveX: 0, moveZ: 0, slide: false };
   }
-  const slide = Boolean(keys['ShiftLeft'] || keys['ShiftRight']);
-  return { moveX, moveZ, slide };
+  let fwd = 0;
+  let right = 0;
+  if (keys['KeyW'] || keys['ArrowUp']) fwd += 1;
+  if (keys['KeyS'] || keys['ArrowDown']) fwd -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) right += 1;
+  if (keys['KeyA'] || keys['ArrowLeft']) right -= 1;
+
+  // Forward vector from camera toward target on XZ plane
+  const camFwdX = -Math.sin(camState.yaw);
+  const camFwdZ = -Math.cos(camState.yaw);
+  const camRightX = Math.cos(camState.yaw);
+  const camRightZ = -Math.sin(camState.yaw);
+
+  let moveX = camFwdX * fwd + camRightX * right;
+  let moveZ = camFwdZ * fwd + camRightZ * right;
+  const len = Math.hypot(moveX, moveZ);
+  if (len > 1) {
+    moveX /= len;
+    moveZ /= len;
+  }
+
+  return { moveX, moveZ, slide: Boolean(keys['ShiftLeft'] || keys['ShiftRight']) };
 }
 
 function updateSealPhysics(dt, moveInput) {
@@ -772,10 +641,7 @@ function updateSealPhysics(dt, moveInput) {
   const { moveX, moveZ, slide: wantsSlide } = moveInput;
   const moveLen = Math.hypot(moveX, moveZ);
 
-  // When captaining the Puddle Post boat, boat physics control position!
-  if (activeWorld?.boat?.piloted) {
-    return { moveX: 0, moveZ: 0, slide: false };
-  }
+  if (activeWorld?.boat?.piloted) return { moveX: 0, moveZ: 0, slide: false };
 
   if (s.mode === 'barrelRoll') {
     const rollSpeed = 3.8;
@@ -785,7 +651,7 @@ function updateSealPhysics(dt, moveInput) {
     s.vx *= Math.exp(-6 * dt);
     s.vz *= Math.exp(-6 * dt);
   } else {
-    const maxSpeed = s.inWater ? 4.6 : wantsSlide && s.grounded ? 5.8 : 3.45;
+    const maxSpeed = s.inWater ? 4.6 : wantsSlide && s.grounded ? 5.9 : 3.6;
     const accel = s.inWater ? 6.5 : wantsSlide ? 4.8 : 11.5;
     s.vx = THREE.MathUtils.lerp(s.vx, moveX * maxSpeed, 1 - Math.exp(-accel * dt));
     s.vz = THREE.MathUtils.lerp(s.vz, moveZ * maxSpeed, 1 - Math.exp(-accel * dt));
@@ -821,12 +687,6 @@ function updateSealPhysics(dt, moveInput) {
       audio.playSplash(impact > 2.2);
       particles.spawnSplash(s.x, under.water.surfaceY, s.z, impact > 2.5 ? 16 : 9, Math.min(1.4, 0.75 + impact * 0.14));
       seal.triggerSquash(-Math.min(5.5, 2.0 + impact * 0.6));
-
-      if (launchedFromPier && activeWorld.id === 'beach') {
-        launchedFromPier = false;
-        showSpeechBubble('SPLASH DIVE!!');
-        completeTodo('pierDive');
-      }
     }
 
     const depth = floatY - s.y;
@@ -849,15 +709,9 @@ function updateSealPhysics(dt, moveInput) {
         s.vy = 0;
         s.grounded = true;
         s.onBed = under.surface?.bouncy ?? false;
-        if (under.surface?.id !== 'pier') launchedFromPier = false;
-
         if (impact > 1.5) {
           seal.triggerSquash(-Math.min(7.5, impact * 1.1));
           particles.spawnPuff(s.x, s.y, s.z, 5);
-          if (under.surface?.id === 'bed') {
-            activeWorld.triggerBedBounce?.(Math.min(1.4, impact * 0.18));
-            completeTodo('bedBounce');
-          }
         }
       }
     } else {
@@ -877,97 +731,13 @@ function updateSealPhysics(dt, moveInput) {
   return moveInput;
 }
 
-function updatePropPhysics(dt) {
-  if (!activeWorld) return;
-  const s = seal.state;
-  const sealSpeed = Math.hypot(s.vx, s.vz);
-
-  for (const p of activeWorld.props) {
-    if (p.held) continue;
-
-    const dx = p.mesh.position.x - s.x;
-    const dz = p.mesh.position.z - s.z;
-    const dy = Math.abs(p.mesh.position.y - (s.y + 0.25));
-    const minDist = SEAL_RADIUS + p.radius;
-    const dist = Math.hypot(dx, dz);
-
-    if (dist < minDist && dist > 0.001 && dy < 0.8) {
-      const nx = dx / dist;
-      const nz = dz / dist;
-      const overlap = minDist - dist;
-      p.mesh.position.x += nx * overlap * 0.85;
-      p.mesh.position.z += nz * overlap * 0.85;
-
-      const kick = Math.max(1.8, sealSpeed * (s.mode === 'barrelRoll' ? 1.8 : 1.25));
-      p.vx += nx * kick * 0.48;
-      p.vz += nz * kick * 0.48;
-      if (p.vy < 0.6 && kick > 2.0) {
-        p.vy = p.rollable ? 1.3 : 1.9;
-        if (p.squeaky) audio.playSqueak();
-        else audio.playMischiefPlink();
-      }
-      p.angVel += (Math.random() - 0.5) * 6;
-      activeWorld.onPropBumped?.(p, sceneCtx);
-    }
-
-    p.mesh.position.x += p.vx * dt;
-    p.mesh.position.z += p.vz * dt;
-
-    const water = getWaterZoneAt(p.mesh.position.x, p.mesh.position.z);
-    const surf = getSurfaceUnder(p.mesh.position.x, p.mesh.position.z, p.mesh.position.y);
-    const floorY =
-      water && !surf.surface
-        ? water.surfaceY + p.radius * 0.25
-        : surf.surface
-          ? surf.height + p.radius * 0.5
-          : p.baseY;
-
-    p.vy -= GRAVITY * dt;
-    p.mesh.position.y += p.vy * dt;
-
-    if (p.mesh.position.y <= floorY) {
-      p.mesh.position.y = floorY;
-      if (Math.abs(p.vy) > 1.2) {
-        p.vy = -p.vy * (p.rollable ? 0.55 : 0.32);
-      } else {
-        p.vy = 0;
-      }
-    }
-
-    const lim = activeWorld.ROOM_HALF - p.radius;
-    if (p.mesh.position.x < -lim) {
-      p.mesh.position.x = -lim;
-      p.vx = Math.abs(p.vx) * 0.6;
-    } else if (p.mesh.position.x > lim) {
-      p.mesh.position.x = lim;
-      p.vx = -Math.abs(p.vx) * 0.6;
-    }
-    if (p.mesh.position.z < -lim) {
-      p.mesh.position.z = -lim;
-      p.vz = Math.abs(p.vz) * 0.6;
-    } else if (p.mesh.position.z > lim) {
-      p.mesh.position.z = lim;
-      p.vz = -Math.abs(p.vz) * 0.6;
-    }
-
-    const drag = p.rollable ? 1.6 : 4.5;
-    p.vx *= Math.exp(-drag * dt);
-    p.vz *= Math.exp(-drag * dt);
-    if (p.rollable) {
-      p.mesh.rotation.x += p.vz * dt * 2.8;
-      p.mesh.rotation.z -= p.vx * dt * 2.8;
-    } else {
-      p.mesh.rotation.y += p.angVel * dt;
-      p.angVel *= Math.exp(-5 * dt);
-    }
-  }
-}
-
-// Launch straight into Harbor Town!
-switchScene('harbor');
+// Boot into Harbor Town behind the Live 3D Title Screen!
+mountWorld(harborWorld);
+renderTodos();
+director.showTitleScreen();
 
 // =========================================================
-// 7. MAIN ANIMATION LOOP
+// 7. MAIN GAME LOOP
 // =========================================================
 const contextPillEl = document.getElementById('context-pill');
 const clock = new THREE.Clock();
@@ -978,20 +748,8 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   elapsed += dt;
 
-  const rawMove = readMoveInput();
+  const rawMove = readCameraRelativeInput();
   const animInput = updateSealPhysics(dt, rawMove);
-
-  let closestToy = null;
-  let closestToyDist = 3.2;
-  for (const p of activeWorld.props) {
-    if (p.held) continue;
-    const d = Math.hypot(p.mesh.position.x - seal.state.x, p.mesh.position.z - seal.state.z);
-    if (d < closestToyDist) {
-      closestToyDist = d;
-      closestToy = p.mesh.position;
-    }
-  }
-  seal.state.lookTarget = closestToy;
 
   seal.updateAnimation(dt, elapsed, animInput, {
     onGallumphStep: () => {
@@ -1023,15 +781,11 @@ function animate() {
     },
   });
 
-  updatePropPhysics(dt);
   activeWorld.update(dt, elapsed, seal.state, sceneCtx, rawMove);
   particles.update(dt);
 
-  if (seal.state.heldProp) {
-    contextPillEl.textContent = `Carrying ${seal.state.heldProp.name} — Press F to drop`;
-    contextPillEl.classList.remove('hidden');
-  } else {
-    const near = findNearestInteractable();
+  if (!director.isBlockingGameplay()) {
+    const near = activeWorld.findCustomInteractable?.(seal.state);
     if (near) {
       contextPillEl.textContent = near.label;
       contextPillEl.classList.remove('hidden');
@@ -1040,18 +794,29 @@ function animate() {
     }
   }
 
-  // Smooth isometric camera follow (wider pan for Harbor Town!)
-  const isHarbor = activeWorld.id === 'harbor';
-  const followRatio = isHarbor ? 0.85 : 0.42;
-  const maxPan = isHarbor ? 10.5 : 2.2;
-  const desiredFocusX = THREE.MathUtils.clamp(seal.state.x * followRatio, -maxPan, maxPan);
-  const desiredFocusY = 0.55 + seal.state.y * 0.25;
-  const desiredFocusZ = THREE.MathUtils.clamp(seal.state.z * followRatio, -maxPan, maxPan);
-  cameraFocus.x = THREE.MathUtils.lerp(cameraFocus.x, desiredFocusX, 1 - Math.exp(-4.5 * dt));
-  cameraFocus.y = THREE.MathUtils.lerp(cameraFocus.y, desiredFocusY, 1 - Math.exp(-4.5 * dt));
-  cameraFocus.z = THREE.MathUtils.lerp(cameraFocus.z, desiredFocusZ, 1 - Math.exp(-4.5 * dt));
-  camera.position.copy(cameraFocus).add(ISO_OFFSET);
-  camera.lookAt(cameraFocus);
+  // Camera Control: Title/Cutscene Director OR Smooth Free 3D Third-Person Orbit!
+  if (!director.updateCamera(dt, camera)) {
+    const smooth = 1 - Math.exp(-8.5 * dt);
+    camState.yaw = THREE.MathUtils.lerp(camState.yaw, camState.targetYaw, smooth);
+    camState.pitch = THREE.MathUtils.lerp(camState.pitch, camState.targetPitch, smooth);
+    camState.distance = THREE.MathUtils.lerp(camState.distance, camState.targetDistance, smooth);
+
+    const desiredLookX = activeWorld.isInterior ? seal.state.x * 0.45 : seal.state.x;
+    const desiredLookY = seal.state.y + 0.72;
+    const desiredLookZ = activeWorld.isInterior ? seal.state.z * 0.45 : seal.state.z;
+    camState.lookAt.x = THREE.MathUtils.lerp(camState.lookAt.x, desiredLookX, 1 - Math.exp(-6.5 * dt));
+    camState.lookAt.y = THREE.MathUtils.lerp(camState.lookAt.y, desiredLookY, 1 - Math.exp(-6.5 * dt));
+    camState.lookAt.z = THREE.MathUtils.lerp(camState.lookAt.z, desiredLookZ, 1 - Math.exp(-6.5 * dt));
+
+    const horiz = Math.cos(camState.pitch) * camState.distance;
+    const vert = Math.sin(camState.pitch) * camState.distance;
+    camera.position.set(
+      camState.lookAt.x + Math.sin(camState.yaw) * horiz,
+      camState.lookAt.y + vert,
+      camState.lookAt.z + Math.cos(camState.yaw) * horiz
+    );
+    camera.lookAt(camState.lookAt);
+  }
 
   renderer.render(scene, camera);
 }
