@@ -194,75 +194,68 @@ async function boot(): Promise<void> {
   }
 
   // =========================================================
-  // 5. INTERIOR TRANSITIONS (6 Richly Detailed Walk-In Interiors!)
+  // 5. SEAMLESS EXACT-FOOTPRINT DOLLHOUSE CUTAWAY INTERIORS (INSTANT CAMERA CUT-IN, ZERO FADE!)
   // =========================================================
   let activeInterior: InteriorInstance | null = null;
   let carriedSushiColor: string | null = null;
-  let transitioning = false;
-  const fadeCurtain = document.getElementById('fade-curtain')!;
-
-  function fadeTransition(fn: () => void): void {
-    if (transitioning) return;
-    transitioning = true;
-    fadeCurtain.classList.add('active');
-    audio.playPlink();
-    setTimeout(() => {
-      fn();
-      setTimeout(() => {
-        fadeCurtain.classList.remove('active');
-        transitioning = false;
-      }, 90);
-    }, 240);
-  }
+  let savedOutdoorCam = { alpha: -Math.PI / 2, beta: 1.06, radius: 14.2 };
 
   function enterBuilding(door: DoorPortal): void {
-    fadeTransition(() => {
-      harbor.boat.piloted = false;
-      harbor.train.riding = false;
-      harbor.root.setEnabled(false);
-      cat.root.setEnabled(false);
+    if (activeInterior) exitBuilding();
+    harbor.boat.piloted = false;
+    harbor.train.riding = false;
+    harbor.skiLift.riding = false;
+    skiRun.active = false;
 
-      activeInterior = buildDetailedInterior(scene, door, economy, shadowGen);
-      seal.x = 0;
-      seal.z = -3.8;
-      seal.y = 0;
-      seal.vx = 0;
-      seal.vz = 0;
-      seal.vy = 0;
-      seal.yaw = 0;
-      seal.inWater = false;
-      seal.grounded = true;
+    savedOutdoorCam = { alpha: camP1.alpha, beta: camP1.beta, radius: camP1.radius };
+    // Hide ONLY this building's exterior roof/shell — Harbor Town stays 100% live around the cutaway!
+    door.exteriorNode?.setEnabled(false);
 
-      camP1.alpha = -Math.PI / 2;
-      camP1.beta = 1.02;
-      camP1.radius = 12.2;
-      applyCameraViewports();
-      showSpeech(`WELCOME TO ${door.name.toUpperCase()}!`);
-    });
+    activeInterior = buildDetailedInterior(scene, door, economy, shadowGen);
+    const sp = activeInterior.getSpawnWorldPos();
+    seal.x = sp.x;
+    seal.y = sp.y;
+    seal.z = sp.z;
+    seal.vx = 0;
+    seal.vz = 0;
+    seal.vy = 0;
+    seal.yaw = door.bldgRotY;
+    seal.inWater = false;
+    seal.grounded = true;
+
+    // Instant crisp camera cut-in framing the exact house footprint & angle (NO black fade!)
+    camP1.alpha = -door.bldgRotY - Math.PI / 2;
+    camP1.beta = 0.94;
+    camP1.radius = Math.max(9.8, Math.max(door.width, door.depth) * 1.15);
+    camP1.target.set(door.bldgX, activeInterior.floorY + 1.1, door.bldgZ);
+    applyCameraViewports();
+    audio.playPlink();
+    audio.setMusicMode('interior');
+    showSpeech(`WELCOME TO ${door.name.toUpperCase()}!`);
   }
 
   function exitBuilding(): void {
     if (!activeInterior) return;
     const door = activeInterior.exitDoor;
-    fadeTransition(() => {
-      activeInterior?.dispose();
-      activeInterior = null;
-      carriedSushiColor = null;
-      seal.setNoseCargo(null);
+    activeInterior.dispose();
+    activeInterior = null;
+    carriedSushiColor = null;
+    seal.setNoseCargo(null);
 
-      harbor.root.setEnabled(true);
-      cat.root.setEnabled(true);
-      seal.x = door.x;
-      seal.z = door.z - 1.2;
-      seal.y = getTerrainHeight(seal.x, seal.z) + 0.1;
-      seal.yaw = door.exitYaw;
-      cat.x = seal.x - 2.2;
-      cat.z = seal.z;
-      cat.y = getTerrainHeight(cat.x, cat.z);
+    // Instant crisp cut-out: snap roof back on & step Seal right onto the front porch!
+    door.exteriorNode?.setEnabled(true);
+    seal.x = door.x;
+    seal.z = door.z;
+    seal.y = getTerrainHeight(seal.x, seal.z) + 0.08;
+    seal.yaw = door.exitYaw;
 
-      camP1.radius = 13.5;
-      applyCameraViewports();
-    });
+    camP1.alpha = savedOutdoorCam.alpha;
+    camP1.beta = savedOutdoorCam.beta;
+    camP1.radius = savedOutdoorCam.radius;
+    camP1.target.set(seal.x, seal.y + 0.9, seal.z);
+    applyCameraViewports();
+    audio.playPlink();
+    audio.setMusicMode('town');
   }
 
   // =========================================================
@@ -873,6 +866,7 @@ async function boot(): Promise<void> {
     camP1.alpha = -seal.yaw - Math.PI / 2;
     camP1.beta = 1.02;
     camP1.radius = 12.5;
+    camP1.target.set(seal.x, seal.y + 0.9, seal.z);
     audio.playBell();
     showSpeech('SKI GAME MODE! A/D CARVE · W TUCK · S BRAKE · SPACE JUMP ⛷️');
   }
@@ -883,9 +877,10 @@ async function boot(): Promise<void> {
     const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
     elapsed += dt;
 
-    // Update Automatic Day / Night Cycle!
+    // Update Automatic Day / Night Cycle (Harbor Town sky stays live right outside cutaway interiors!)
     tod.paused = appMode !== 'play';
-    tod.update(dt, economy.state.weather, Boolean(activeInterior));
+    tod.update(dt, economy.state.weather, false);
+    audio.setMusicMode(activeInterior ? 'interior' : skiRun.active ? 'ski' : 'town');
 
     // Title Screen & Opening Cutscene Camera Choreography (Grand Page 1 Panorama!)
     if (appMode === 'title') {
@@ -930,7 +925,7 @@ async function boot(): Promise<void> {
     // Compute camera-relative P1 input (WASD; or Arrows too when NOT in split-screen!)
     let fwd = 0;
     let right = 0;
-    if (!ui.isModalOpen() && !transitioning) {
+    if (!ui.isModalOpen()) {
       if (keys['KeyW'] || (!splitScreen && keys['ArrowUp'])) fwd += 1;
       if (keys['KeyS'] || (!splitScreen && keys['ArrowDown'])) fwd -= 1;
       if (keys['KeyD'] || (!splitScreen && keys['ArrowRight'])) right += 1;
@@ -1050,12 +1045,13 @@ async function boot(): Promise<void> {
       }
 
       if (activeInterior) {
-        seal.x = Math.max(-activeInterior.halfW, Math.min(activeInterior.halfW, seal.x + seal.vx * dt));
-        seal.z = Math.max(-activeInterior.halfD, Math.min(activeInterior.halfD, seal.z + seal.vz * dt));
+        const clamped = activeInterior.clampWorldPos(seal.x + seal.vx * dt, seal.z + seal.vz * dt);
+        seal.x = clamped.x;
+        seal.z = clamped.z;
         seal.vy -= 22 * dt;
         seal.y += seal.vy * dt;
-        if (seal.y <= 0) {
-          seal.y = 0;
+        if (seal.y <= activeInterior.floorY) {
+          seal.y = activeInterior.floorY;
           seal.vy = 0;
           seal.grounded = true;
         }
@@ -1237,9 +1233,17 @@ async function boot(): Promise<void> {
       }
     }
 
-    // Smooth camera follow targets (preserving user's free 360° orbit!)
-    const tgt1 = new Vector3(seal.x, seal.y + 0.9, seal.z);
+    // Smooth camera follow targets (keeping cutaway interiors centered cleanly on the open room!)
+    const tgt1 = activeInterior
+      ? new Vector3(activeInterior.exitDoor.bldgX, activeInterior.floorY + 1.0, activeInterior.exitDoor.bldgZ)
+      : new Vector3(seal.x, seal.y + 0.9, seal.z);
     Vector3.LerpToRef(camP1.target, tgt1, 1 - Math.exp(-8 * dt), camP1.target);
+    if (!activeInterior) {
+      const camGround = getTerrainHeight(camP1.position.x, camP1.position.z) + 2.0;
+      if (camP1.position.y < camGround) {
+        camP1.beta = Math.max(0.35, camP1.beta - dt * 2.4);
+      }
+    }
     if (splitScreen && !activeInterior) {
       const tgt2 = new Vector3(cat.x, cat.y + 0.9, cat.z);
       Vector3.LerpToRef(camP2.target, tgt2, 1 - Math.exp(-8 * dt), camP2.target);

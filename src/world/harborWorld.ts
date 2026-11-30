@@ -60,6 +60,16 @@ export interface DoorPortal {
   x: number;
   z: number;
   exitYaw: number;
+  /** Exact real-world house footprint & exterior node for seamless roof-cutaway interiors! */
+  bldgX: number;
+  bldgY: number;
+  bldgZ: number;
+  bldgRotY: number;
+  width: number;
+  height: number;
+  depth: number;
+  wallHex: string;
+  exteriorNode?: TransformNode;
 }
 
 export interface LandmarkPoint {
@@ -196,13 +206,18 @@ export class HarborWorld {
     };
 
     this.doorways = [
-      { id: 'cottage', name: 'Your Cozy Cottage', x: -67, z: 12.4, exitYaw: Math.PI },
-      { id: 'post_office', name: 'Post Office Central', x: 0, z: 22.4, exitYaw: Math.PI },
-      { id: 'sushi', name: 'Flipper Sushi Counter', x: 28, z: 13.6, exitYaw: Math.PI },
-      { id: 'tailor', name: 'Button & Flipper Tailor', x: 28.5, z: -5.8, exitYaw: Math.PI },
-      { id: 'noodle_house', name: 'Whisker Noodle House', x: 64, z: -7.2, exitYaw: Math.PI },
-      { id: 'island_hut', name: 'Button Island Tea Room', x: 28, z: -80.4, exitYaw: 0 },
+      { id: 'cottage', name: 'Your Cozy Cottage', x: -67, z: 12.4, exitYaw: Math.PI, bldgX: -67, bldgY: getTerrainHeight(-67, 17), bldgZ: 17, bldgRotY: 0, width: 8.6, height: 4.8, depth: 6.0, wallHex: '#fff7e8' },
+      { id: 'post_office', name: 'Post Office Central', x: 0, z: 22.4, exitYaw: Math.PI, bldgX: 0, bldgY: getTerrainHeight(0, 28), bldgZ: 28, bldgRotY: 0, width: 15.5, height: 6.8, depth: 8.2, wallHex: '#fff5e4' },
+      { id: 'sushi', name: 'Flipper Sushi Counter', x: 28, z: 13.6, exitYaw: Math.PI, bldgX: 28, bldgY: getTerrainHeight(28, 18.2), bldgZ: 18.2, bldgRotY: 0.24, width: 9.2, height: 4.5, depth: 6.2, wallHex: '#fff4e0' },
+      { id: 'tailor', name: 'Button & Flipper Tailor', x: 28.5, z: -5.8, exitYaw: Math.PI, bldgX: 28.5, bldgY: getTerrainHeight(28.5, -1.5), bldgZ: -1.5, bldgRotY: 0, width: 7.8, height: 4.4, depth: 5.6, wallHex: '#fef2e8' },
+      { id: 'noodle_house', name: 'Whisker Noodle House', x: 64, z: -7.2, exitYaw: Math.PI, bldgX: 64, bldgY: getTerrainHeight(64, -2.8), bldgZ: -2.8, bldgRotY: 0, width: 8.6, height: 4.4, depth: 5.8, wallHex: '#f8edd8' },
+      { id: 'island_hut', name: 'Button Island Tea Room', x: 28, z: -80.4, exitYaw: 0, bldgX: 28, bldgY: getTerrainHeight(28, -86), bldgZ: -86, bldgRotY: Math.PI, width: 7.4, height: 3.6, depth: 5.2, wallHex: '#f5e7cf' },
     ];
+
+    const bindDoorExterior = (id: DoorPortal['id'], node: TransformNode) => {
+      const d = this.doorways.find((dw) => dw.id === id);
+      if (d) d.exteriorNode = node;
+    };
 
     const placeOnGround = (node: TransformNode, x: number, z: number, rotY = 0, yOff = 0) => {
       node.position.set(x, getTerrainHeight(x, z) + yOff, z);
@@ -239,6 +254,7 @@ export class HarborWorld {
       0,
       28.0
     );
+    bindDoorExterior('post_office', postOffice);
 
     const envTrim = MeshBuilder.CreateBox('po_env_tr', { width: 5.4, height: 3.3, depth: 0.28 }, scene);
     envTrim.position.set(0, 10.6, -4.2);
@@ -356,6 +372,7 @@ export class HarborWorld {
       18.2,
       0.24
     );
+    bindDoorExterior('sushi', sushiShop);
     const sRice = MeshBuilder.CreateBox('sr_r', { width: 3.4, height: 1.05, depth: 1.5 }, scene);
     sRice.position.set(0, 6.8, -2.5);
     sRice.material = makePBRMat(scene, 'sr_rm', '#ffffff');
@@ -365,7 +382,7 @@ export class HarborWorld {
     sSal.material = makePBRMat(scene, 'sr_sm', '#f28260');
     sSal.parent = sushiShop;
 
-    placeBuilding(
+    const tailorShop = placeBuilding(
       {
         name: 'tailor_bldg',
         width: 7.8,
@@ -382,6 +399,7 @@ export class HarborWorld {
       -1.5,
       0.0
     );
+    bindDoorExterior('tailor', tailorShop);
 
     const benchSpots: [number, number, number][] = [
       [-9.5, 3.5, Math.PI / 2],
@@ -494,7 +512,7 @@ export class HarborWorld {
     }
     placeOnGround(this.projectMeshes.greenhouse, -54.5, 15.0);
 
-    placeBuilding(
+    const playerCottage = placeBuilding(
       {
         name: 'player_cottage',
         width: 8.6,
@@ -510,6 +528,7 @@ export class HarborWorld {
       -67.0,
       17.0
     );
+    bindDoorExterior('cottage', playerCottage);
 
     placeBuilding(
       {
@@ -612,7 +631,7 @@ export class HarborWorld {
       0.14
     );
 
-    placeBuilding(
+    const noodleHouse = placeBuilding(
       {
         name: 'noodle_bldg',
         width: 8.6,
@@ -628,6 +647,7 @@ export class HarborWorld {
       64.0,
       -2.8
     );
+    bindDoorExterior('noodle_house', noodleHouse);
 
     // =========================================================
     // DISTRICT D: WATERFRONT — WATER BUS STATION, 3 PIERS WITH WALKABLE HARBOR STAIRS, CINEMA & POOL!
@@ -1215,7 +1235,7 @@ export class HarborWorld {
       Math.PI * 0.85
     );
 
-    placeBuilding(
+    const islandHut = placeBuilding(
       {
         name: 'button_island_hut',
         width: 7.4,
@@ -1232,6 +1252,7 @@ export class HarborWorld {
       -86.0,
       Math.PI
     );
+    bindDoorExterior('island_hut', islandHut);
 
     buildPierWithStairs('button_island_jetty', 11, -68, 4.4, 7.5, 1.5, 3.8);
     const toro = createLampPost(scene, tod, new Vector3(46, getTerrainHeight(46, -84) + 1.8, -84));
@@ -1288,6 +1309,10 @@ export class HarborWorld {
         r.material = railSteel;
         r.parent = seg;
       }
+
+      // SOLID WALKABLE RAILWAY TRACK DECK + UNDERSIDE BEAM COLLIDER (walk seamlessly along the entire Bell Loop!)
+      this.collisions.addFlatDeck(mid.x, mid.z, 3.0, segLen + 0.5, mid.y + 0.25, yaw);
+      this.collisions.addBox(mid.x, mid.z, 2.7, segLen, yaw, mid.y - 0.55, mid.y - 0.08, 'viaduct_beam');
     }
 
     const pillarMat = new StandardMaterial('viad_p', scene);
@@ -1310,17 +1335,17 @@ export class HarborWorld {
       this.collisions.addBox(pt.x, pt.z, 1.9, 1.9, 0, groundY - 1, pt.y, 'viaduct_pillar');
     }
 
-    // 3 Walkable Elevated Bell Loop Train Stations on 100% FLAT +5.2m Street Ground (Zero Roof/Hill Overlap!)
+    // 3 Walkable Elevated Bell Loop Train Stations FLUSH RIGHT AGAINST THE TRACKS (Zero Gaps!)
     createTrainStationPrefab(
       scene,
       this.root,
       this.collisions,
       tod,
       'clock_square_waterfront',
-      -22,
-      getTerrainHeight(-22, -10.4),
-      8.8,
-      -10.4,
+      -24,
+      getTerrainHeight(-24, -11.5),
+      8.95,
+      -11.5,
       Math.PI,
       shadowGen
     );
@@ -1330,10 +1355,10 @@ export class HarborWorld {
       this.collisions,
       tod,
       'farm_gate',
-      -87.8,
-      getTerrainHeight(-87.8, 2),
-      9.4,
-      2,
+      -88.5,
+      getTerrainHeight(-88.5, 4),
+      9.6,
+      4,
       -Math.PI / 2,
       shadowGen
     );
@@ -1343,9 +1368,9 @@ export class HarborWorld {
       this.collisions,
       tod,
       'bath_lane',
-      89.8,
-      getTerrainHeight(89.8, 8),
-      9.8,
+      90.4,
+      getTerrainHeight(90.4, 8),
+      10.0,
       8,
       Math.PI / 2,
       shadowGen

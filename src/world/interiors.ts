@@ -12,6 +12,7 @@ import {
 import { VENUE_MENUS } from '../data/catalog.ts';
 import type { EconomyManager } from '../systems/economy.ts';
 import { getPlasterTex, getWoodPlankTex, makePBRMat } from './textures.ts';
+import { getTerrainHeight } from './terrain.ts';
 import { SealEntity } from '../entities/seal.ts';
 import { CatEntity } from '../entities/cat.ts';
 import type { DoorPortal } from './harborWorld.ts';
@@ -26,17 +27,20 @@ export interface InteriorInstance {
   name: string;
   root: TransformNode;
   exitDoor: DoorPortal;
+  floorY: number;
   halfW: number;
   halfD: number;
-  findInteractable: (x: number, z: number) => InteriorInteractable | null;
+  getSpawnWorldPos: () => Vector3;
+  clampWorldPos: (wx: number, wz: number) => { x: number; z: number };
+  findInteractable: (wx: number, wz: number) => InteriorInteractable | null;
   update: (dt: number, time: number) => void;
   dispose: () => void;
 }
 
 /**
- * 6 Deeply Detailed, Densely Furnished Walk-In 3D Interiors (14 x 12 rooms)!
- * Each features crown moldings, exposed timber rafters, patterned rugs, curtained sunlit windows,
- * wall art/maps, hanging pendant lamps, stocked shelves, interactive counters, and real Seal/Cat NPCs.
+ * 6 Exact-Footprint Seamless Dollhouse Cutaway Interiors!
+ * Placed directly at each building's real Harbor Town address, rotation, and exact width x depth
+ * so entering a building is an instant crisp camera cut-in with ZERO black fade transition!
  */
 export function buildDetailedInterior(
   scene: Scene,
@@ -44,10 +48,22 @@ export function buildDetailedInterior(
   economy: EconomyManager,
   shadowGen: ShadowGenerator
 ): InteriorInstance {
-  const root = new TransformNode(`interior_${door.id}`, scene);
+  const worldAnchor = new TransformNode(`interior_anchor_${door.id}`, scene);
+  const rearTerrainY = getTerrainHeight(door.bldgX, door.bldgZ + Math.cos(door.bldgRotY) * (door.depth * 0.45));
+  const floorY = Math.max(door.bldgY, rearTerrainY) + 0.55;
+  worldAnchor.position.set(door.bldgX, floorY, door.bldgZ);
+  worldAnchor.rotation.y = door.bldgRotY;
+
   const halfW = 6.8;
   const halfD = 5.8;
   const h = 4.8;
+  const scaleX = door.width / (halfW * 2);
+  const scaleZ = door.depth / (halfD * 2);
+  const scaleY = Math.min(1.12, Math.max(0.84, door.height / h));
+
+  const root = new TransformNode(`interior_${door.id}`, scene);
+  root.parent = worldAnchor;
+  root.scaling.set(scaleX, scaleY, scaleZ);
 
   const floorHex =
     door.id === 'cottage'
@@ -57,18 +73,11 @@ export function buildDetailedInterior(
         : door.id === 'tailor'
           ? '#e4c8a2'
           : '#cca072';
-  const wallHex =
-    door.id === 'tailor'
-      ? '#fef1e9'
-      : door.id === 'noodle_house'
-        ? '#f5e4cb'
-        : door.id === 'island_hut'
-          ? '#efe1c9'
-          : '#fff5e4';
+  const wallHex = door.wallHex || '#fff5e4';
 
   const floorMat = new StandardMaterial(`int_fl_${door.id}`, scene);
   floorMat.diffuseTexture = getWoodPlankTex(scene, floorHex, 5, 4);
-  floorMat.specularColor.set(0.08, 0.08, 0.08);
+  floorMat.specularColor.set(0.03, 0.03, 0.03);
 
   const wallMat = new StandardMaterial(`int_wl_${door.id}`, scene);
   wallMat.diffuseTexture = getPlasterTex(scene, wallHex);
@@ -77,6 +86,7 @@ export function buildDetailedInterior(
   const trimMat = makePBRMat(scene, `int_tr_${door.id}`, '#6e4c35');
   const creamMat = makePBRMat(scene, `int_cr_${door.id}`, '#fffaf0');
   const brassMat = makePBRMat(scene, `int_br_${door.id}`, '#e2b857', 0.25);
+  const plinthMat = makePBRMat(scene, `int_pl_${door.id}`, '#9e9588');
 
   const cast = (m: Mesh) => {
     m.receiveShadows = true;
@@ -84,9 +94,14 @@ export function buildDetailedInterior(
     return m;
   };
 
-  // Spacious hardwood floor + back/left/right walls + exposed ceiling rafters!
-  const floor = MeshBuilder.CreateBox('int_floor', { width: halfW * 2 + 0.6, height: 0.4, depth: halfD * 2 + 0.6 }, scene);
-  floor.position.y = -0.2;
+  // Stone foundation skirt + hardwood floor matching exact exterior building footprint!
+  const skirt = MeshBuilder.CreateBox('int_skirt', { width: halfW * 2 + 0.5, height: 1.0, depth: halfD * 2 + 0.5 }, scene);
+  skirt.position.y = -0.65;
+  skirt.material = plinthMat;
+  skirt.parent = root;
+
+  const floor = MeshBuilder.CreateBox('int_floor', { width: halfW * 2 + 0.3, height: 0.36, depth: halfD * 2 + 0.3 }, scene);
+  floor.position.y = -0.18;
   floor.material = floorMat;
   floor.receiveShadows = true;
   floor.parent = root;
@@ -600,18 +615,58 @@ export function buildDetailedInterior(
     };
   }
 
+  // Counter-scale indoor NPCs so they stay plump & unstretched inside any building's aspect ratio!
+  root.getChildTransformNodes(true).forEach((n) => {
+    if (n.name.endsWith('_root')) {
+      n.scaling.set(1 / scaleX, 1 / scaleY, 1 / scaleZ);
+    }
+  });
+
+  const cosR = Math.cos(door.bldgRotY);
+  const sinR = Math.sin(door.bldgRotY);
+  const worldToCanonical = (wx: number, wz: number): { lx: number; lz: number } => {
+    const dx = wx - door.bldgX;
+    const dz = wz - door.bldgZ;
+    const rx = dx * cosR - dz * sinR;
+    const rz = dx * sinR + dz * cosR;
+    return { lx: rx / scaleX, lz: rz / scaleZ };
+  };
+  const canonicalToWorld = (lx: number, lz: number): { x: number; z: number } => {
+    const rx = lx * scaleX;
+    const rz = lz * scaleZ;
+    return {
+      x: door.bldgX + rx * cosR + rz * sinR,
+      z: door.bldgZ - rx * sinR + rz * cosR,
+    };
+  };
+
+  const innerHalfW = halfW - 0.85;
+  const innerHalfD = halfD - 0.85;
+
   return {
     id: door.id,
     name: door.name,
-    root,
+    root: worldAnchor,
     exitDoor: door,
-    halfW: halfW - 0.7,
-    halfD: halfD - 0.7,
-    findInteractable: (x, z) => {
-      if (Math.hypot(x, z - exitZ) < 1.55) {
+    floorY,
+    halfW: door.width * 0.5 - 0.6,
+    halfD: door.depth * 0.5 - 0.6,
+    getSpawnWorldPos: () => {
+      const p = canonicalToWorld(0, exitZ + 0.9);
+      return new Vector3(p.x, floorY, p.z);
+    },
+    clampWorldPos: (wx, wz) => {
+      const { lx, lz } = worldToCanonical(wx, wz);
+      const cx = Math.max(-innerHalfW, Math.min(innerHalfW, lx));
+      const cz = Math.max(-innerHalfD, Math.min(innerHalfD, lz));
+      return canonicalToWorld(cx, cz);
+    },
+    findInteractable: (wx, wz) => {
+      const { lx, lz } = worldToCanonical(wx, wz);
+      if (Math.hypot(lx, lz - exitZ) < 1.85) {
         return { type: 'exit_interior', label: `[F] Step outside to Harbor Town 🚪` };
       }
-      return customFinder(x, z);
+      return customFinder(lx, lz);
     },
     update: (dt, time) => {
       const sc = 0.94 + Math.sin(time * 4) * 0.07;
@@ -619,7 +674,7 @@ export function buildDetailedInterior(
       updaters.forEach((fn) => fn(dt, time));
     },
     dispose: () => {
-      root.dispose(false, false);
+      worldAnchor.dispose(false, false);
     },
   };
 }

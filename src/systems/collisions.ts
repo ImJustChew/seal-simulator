@@ -58,8 +58,9 @@ export class CollisionWorld {
       cz,
       halfW: width * 0.5,
       halfD: depth * 0.5,
-      cosR: Math.cos(-rotY),
-      sinR: Math.sin(-rotY),
+      // Exact Babylon.js left-handed rotation.y = rotY forward/inverse basis!
+      cosR: Math.cos(rotY),
+      sinR: Math.sin(rotY),
       minY,
       maxY,
       label,
@@ -70,15 +71,15 @@ export class CollisionWorld {
     this.circles.push({ cx, cz, radius, minY, maxY, label });
   }
 
-  /** Flat elevated walkable platform (piers, station decks, overlooks). */
+  /** Flat elevated walkable platform (piers, station decks, railway viaduct, overlooks). */
   public addFlatDeck(cx: number, cz: number, width: number, depth: number, y: number, rotY = 0): void {
     this.surfaces.push({
       cx,
       cz,
       halfW: width * 0.5,
       halfD: depth * 0.5,
-      cosR: Math.cos(-rotY),
-      sinR: Math.sin(-rotY),
+      cosR: Math.cos(rotY),
+      sinR: Math.sin(rotY),
       evalY: () => y,
     });
   }
@@ -99,8 +100,8 @@ export class CollisionWorld {
       cz,
       halfW: width * 0.5,
       halfD: hd,
-      cosR: Math.cos(-rotY),
-      sinR: Math.sin(-rotY),
+      cosR: Math.cos(rotY),
+      sinR: Math.sin(rotY),
       evalY: (_lx, lz) => {
         const t = Math.max(0, Math.min(1, (lz + hd) / depth));
         return yAtNegZ + (yAtPosZ - yAtNegZ) * t;
@@ -124,8 +125,8 @@ export class CollisionWorld {
       cz,
       halfW: hw,
       halfD: widthZ * 0.5,
-      cosR: Math.cos(-rotY),
-      sinR: Math.sin(-rotY),
+      cosR: Math.cos(rotY),
+      sinR: Math.sin(rotY),
       evalY: (lx) => {
         const u = Math.max(-1, Math.min(1, lx / hw));
         return baseY + archRise * (1 - u * u);
