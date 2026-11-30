@@ -119,30 +119,35 @@ export class SealMailUI {
     ctx.fillStyle = '#47a9c2';
     ctx.fillRect(0, 0, s, s);
 
-    // Mainland terrace (z > -18)
-    const [, coastY] = toPx(0, -17);
-    ctx.fillStyle = '#8eb878';
+    // Mainland terrace (z > -20)
+    const [, coastY] = toPx(0, -20);
+    ctx.fillStyle = '#86b56f';
     ctx.fillRect(0, 0, s, coastY);
 
-    // Snow Peak Mountain (NE)
-    const [spX, spY] = toPx(60, 72);
+    // Harbor Canal cut
+    const [canX, canTop] = toPx(45, 36);
+    ctx.fillStyle = '#47a9c2';
+    ctx.fillRect(canX - 2, canTop, 4, coastY - canTop + 2);
+
+    // Massive Snow Peak Mountain (NE)
+    const [spX, spY] = toPx(118, 118);
     ctx.fillStyle = '#eef5fb';
     ctx.beginPath();
-    ctx.arc(spX, spY, 34, 0, Math.PI * 2);
+    ctx.arc(spX, spY, 36, 0, Math.PI * 2);
     ctx.fill();
 
     // Seabreeze Park peninsula (SE)
-    const [pkX, pkY] = toPx(58, -42);
+    const [pkX, pkY] = toPx(74, -46);
     ctx.fillStyle = '#dec49e';
     ctx.beginPath();
-    ctx.arc(pkX, pkY, 13, 0, Math.PI * 2);
+    ctx.arc(pkX, pkY, 12, 0, Math.PI * 2);
     ctx.fill();
 
     // Button Island (South Bay)
-    const [biX, biY] = toPx(22, -66);
+    const [biX, biY] = toPx(22, -82);
     ctx.fillStyle = '#f2d9a8';
     ctx.beginPath();
-    ctx.arc(biX, biY, 10, 0, Math.PI * 2);
+    ctx.arc(biX, biY, 9.5, 0, Math.PI * 2);
     ctx.fill();
 
     // Footpaths

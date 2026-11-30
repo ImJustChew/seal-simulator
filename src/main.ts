@@ -42,45 +42,45 @@ interface CutsceneShot {
 const INTRO_SHOTS: CutsceneShot[] = [
   {
     dur: 5.5,
-    fromAlpha: -2.1,
-    toAlpha: -1.1,
+    fromAlpha: -2.0,
+    toAlpha: -1.15,
     fromBeta: 1.05,
-    toBeta: 1.0,
-    fromRad: 56,
-    toRad: 44,
-    fromTarget: new Vector3(0, 4, 2),
-    toTarget: new Vector3(18, 8, 22),
+    toBeta: 1.02,
+    fromRad: 118,
+    toRad: 92,
+    fromTarget: new Vector3(4, 12, 8),
+    toTarget: new Vector3(36, 18, 36),
     speaker: 'Harbor Town',
     badge: '📖',
-    text: 'Harbor Town has been quiet since the old mailbag sank out in Kelp Bay—from Clock Square to towering Snow Peak...',
+    text: 'Harbor Town has been quiet since the old mailbag sank out in Kelp Bay—from Grand Clock Square to towering Snow Peak...',
   },
   {
     dur: 5.5,
-    fromAlpha: -0.9,
-    toAlpha: -1.5,
-    fromBeta: 1.15,
-    toBeta: 1.18,
-    fromRad: 30,
-    toRad: 20,
-    fromTarget: new Vector3(20, 2, -62),
-    toTarget: new Vector3(4, 1.5, -24),
+    fromAlpha: -1.1,
+    toAlpha: -1.6,
+    fromBeta: 1.12,
+    toBeta: 1.14,
+    fromRad: 52,
+    toRad: 36,
+    fromTarget: new Vector3(22, 5, -78),
+    toTarget: new Vector3(4, 4, -32),
     speaker: 'Harbor Town',
     badge: '🦭',
     text: 'Until one bright morning, a round young seal surfaced with nine undelivered letters still dry inside!',
   },
   {
     dur: 5.5,
-    fromAlpha: -2.2,
-    toAlpha: -1.2,
-    fromBeta: 1.15,
-    toBeta: 1.12,
-    fromRad: 15,
-    toRad: 13,
-    fromTarget: new Vector3(0, 3.6, -6),
-    toTarget: new Vector3(0, 3.8, 4),
+    fromAlpha: -2.1,
+    toAlpha: -1.3,
+    fromBeta: 1.14,
+    toBeta: 1.08,
+    fromRad: 26,
+    toRad: 18,
+    fromTarget: new Vector3(0, 6.2, -4),
+    toTarget: new Vector3(0, 6.5, 8),
     speaker: 'Button the Calico',
     badge: '🐱',
-    text: '"You rescued the sunken mailbag! Step into any open door, ski Snow Peak, ride the Bell Loop train, sail the Puddle Post—or press P to play 2P split-screen together!"',
+    text: '"You rescued the sunken mailbag! Step into any open door, ski Snow Peak, cross the canal bridge, ride the Bell Loop train, sail the Puddle Post—or press P to play 2P split-screen together!"',
   },
 ];
 
@@ -101,10 +101,10 @@ async function boot(): Promise<void> {
   // =========================================================
   const hemiLight = new HemisphericLight('hemi', new Vector3(0, 1, 0), scene);
   const sunLight = new DirectionalLight('sun', new Vector3(-0.4, -0.85, -0.35).normalize(), scene);
-  sunLight.position = new Vector3(45, 78, 45);
+  sunLight.position = new Vector3(70, 130, 70);
   sunLight.shadowMinZ = 1;
-  sunLight.shadowMaxZ = 185;
-  sunLight.shadowOrthoScale = 0.22;
+  sunLight.shadowMaxZ = 340;
+  sunLight.shadowOrthoScale = 0.28;
 
   const shadowGen = new ShadowGenerator(2048, sunLight);
   shadowGen.usePercentageCloserFiltering = true;
@@ -122,40 +122,42 @@ async function boot(): Promise<void> {
   });
 
   // =========================================================
-  // 3. BUILD 220x220 HARBOR TOWN + P1 SEAL + P2 PLAYABLE CALICO CAT!
+  // 3. BUILD 380x380 GRAND HARBOR TOWN + P1 SEAL + P2 PLAYABLE CALICO CAT!
   // =========================================================
   const harbor = new HarborWorld(scene, economy, tod, shadowGen);
 
   const seal = new SealEntity(scene, shadowGen);
   seal.setOutfits(economy.state.equipped);
   seal.x = 0;
-  seal.z = -6;
-  seal.y = getTerrainHeight(0, -6);
+  seal.z = -1.8;
+  seal.y = getTerrainHeight(0, -1.8);
 
   const cat = new CatEntity(scene, 'calico', shadowGen);
-  cat.x = -2.4;
-  cat.z = -6;
-  cat.y = getTerrainHeight(-2.4, -6);
+  cat.x = -2.6;
+  cat.z = -1.8;
+  cat.y = getTerrainHeight(-2.6, -1.8);
 
   // =========================================================
   // 4. DUAL-VIEWPORT CAMERAS (Native Free 3D Orbit + Split-Screen Co-Op!)
   // =========================================================
-  const camP1 = new ArcRotateCamera('cam_p1', -Math.PI / 2, 1.05, 13.5, new Vector3(0, 3.8, -6), scene);
+  const camP1 = new ArcRotateCamera('cam_p1', -Math.PI / 2, 1.08, 15.2, new Vector3(0, seal.y + 1.0, -1.8), scene);
   camP1.lowerBetaLimit = 0.22;
   camP1.upperBetaLimit = 1.44;
   camP1.lowerRadiusLimit = 4.5;
-  camP1.upperRadiusLimit = 42;
+  camP1.upperRadiusLimit = 150;
+  camP1.maxZ = 900;
   camP1.wheelDeltaPercentage = 0.03;
   camP1.inertia = 0.82;
   camP1.panningSensibility = 0; // Keep drag dedicated to smooth 360° orbit!
   camP1.inputs.removeByType('ArcRotateCameraKeyboardMoveInput');
   camP1.attachControl(canvas, true);
 
-  const camP2 = new ArcRotateCamera('cam_p2', -Math.PI / 2, 1.05, 11.5, new Vector3(-2.4, 3.8, -6), scene);
+  const camP2 = new ArcRotateCamera('cam_p2', -Math.PI / 2, 1.06, 14.5, new Vector3(-2.6, cat.y + 1.0, -4), scene);
   camP2.lowerBetaLimit = 0.22;
   camP2.upperBetaLimit = 1.44;
   camP2.lowerRadiusLimit = 4.5;
-  camP2.upperRadiusLimit = 32;
+  camP2.upperRadiusLimit = 64;
+  camP2.maxZ = 900;
   camP2.inertia = 0.82;
   camP2.panningSensibility = 0;
   camP2.inputs.removeByType('ArcRotateCameraKeyboardMoveInput');
@@ -395,9 +397,10 @@ async function boot(): Promise<void> {
     lbBot.classList.remove('visible');
     dlgEl.classList.add('hidden');
     hudEl.classList.remove('hidden');
-    camP1.radius = 13.5;
-    camP1.beta = 1.05;
+    camP1.radius = 14.2;
+    camP1.beta = 1.06;
     camP1.alpha = -Math.PI / 2;
+    camP1.target.set(seal.x, seal.y + 0.9, seal.z);
     applyCameraViewports();
   }
 
@@ -848,12 +851,12 @@ async function boot(): Promise<void> {
     tod.paused = appMode !== 'play';
     tod.update(dt, economy.state.weather, Boolean(activeInterior));
 
-    // Title Screen & Opening Cutscene Camera Choreography
+    // Title Screen & Opening Cutscene Camera Choreography (Grand Page 1 Panorama!)
     if (appMode === 'title') {
-      camP1.alpha += dt * 0.14;
-      camP1.beta = 1.05;
-      camP1.radius = 46;
-      camP1.target.set(8, 6, 6);
+      camP1.alpha = -Math.PI / 2 + Math.sin(elapsed * 0.14) * 0.36;
+      camP1.beta = 1.08;
+      camP1.radius = 122;
+      camP1.target.set(8, 12, 6);
       harbor.update(dt, elapsed, seal, 0, 0, () => {});
       seal.updateAnimation(dt, elapsed, 0, false, 0);
       cat.updateAnimation(dt, elapsed, 0);
@@ -968,14 +971,19 @@ async function boot(): Promise<void> {
           seal.grounded = true;
         }
       } else {
-        const lim = WORLD_HALF - 4;
-        seal.x = Math.max(-lim, Math.min(lim, seal.x + seal.vx * dt));
-        seal.z = Math.max(-lim, Math.min(lim, seal.z + seal.vz * dt));
-        const gh = getTerrainHeight(seal.x, seal.z);
-        const norm = getTerrainNormal(seal.x, seal.z);
+        const lim = WORLD_HALF - 6;
+        const rawX = Math.max(-lim, Math.min(lim, seal.x + seal.vx * dt));
+        const rawZ = Math.max(-lim, Math.min(lim, seal.z + seal.vz * dt));
+        const col = harbor.collisions.resolveHorizontal(rawX, rawZ, seal.y, 0.72);
+        seal.x = col.x;
+        seal.z = col.z;
+
+        const sup = harbor.collisions.getSupportHeight(seal.x, seal.z, seal.y);
+        const gh = sup.y;
+        const norm = sup.onDeck ? Vector3.Up() : getTerrainNormal(seal.x, seal.z);
         slopePitch = Math.asin(Math.max(-0.6, Math.min(0.6, -(norm.x * Math.sin(seal.yaw) + norm.z * Math.cos(seal.yaw)))));
 
-        if (gh < -0.18 && seal.y <= 0.15) {
+        if (!sup.onDeck && gh < -0.18 && seal.y <= 0.15) {
           if (!seal.inWater) audio.playSplash(true);
           seal.inWater = true;
           seal.grounded = false;
@@ -996,7 +1004,7 @@ async function boot(): Promise<void> {
     }
 
     // =========================================================
-    // P2 CALICO CAT ("BUTTON") — Split-Screen Player 2 OR Smart Companion!
+    // P2 CALICO CAT ("BUTTON") — Split-Screen Player 2 OR Smart Companion (With Full Solid Collisions!)
     // =========================================================
     if (!activeInterior) {
       let catSpd = 0;
@@ -1016,19 +1024,21 @@ async function boot(): Promise<void> {
         const mx2 = c2Dir.x * p2Fwd + c2Right.x * p2Right;
         const mz2 = c2Dir.z * p2Fwd + c2Right.z * p2Right;
         const len2 = Math.hypot(mx2, mz2);
-        const spd2 = keys['ShiftRight'] ? 11.5 : 7.8;
+        const spd2 = keys['ShiftRight'] ? 12.0 : 8.2;
         cat.vx += ((len2 > 0 ? (mx2 / len2) * spd2 : 0) - cat.vx) * (1 - Math.exp(-11 * dt));
         cat.vz += ((len2 > 0 ? (mz2 / len2) * spd2 : 0) - cat.vz) * (1 - Math.exp(-11 * dt));
         if (len2 > 0.08) cat.yaw = Math.atan2(mx2, mz2);
 
-        const lim = WORLD_HALF - 4;
-        const nx2 = Math.max(-lim, Math.min(lim, cat.x + cat.vx * dt));
-        const nz2 = Math.max(-lim, Math.min(lim, cat.z + cat.vz * dt));
-        if (getTerrainHeight(nx2, nz2) > -0.1) {
-          cat.x = nx2;
-          cat.z = nz2;
+        const lim = WORLD_HALF - 6;
+        const rawX2 = Math.max(-lim, Math.min(lim, cat.x + cat.vx * dt));
+        const rawZ2 = Math.max(-lim, Math.min(lim, cat.z + cat.vz * dt));
+        const col2 = harbor.collisions.resolveHorizontal(rawX2, rawZ2, cat.y, 0.55);
+        const sup2 = harbor.collisions.getSupportHeight(col2.x, col2.z, cat.y);
+        if (sup2.y > -0.1) {
+          cat.x = col2.x;
+          cat.z = col2.z;
         }
-        const g2 = Math.max(0, getTerrainHeight(cat.x, cat.z));
+        const g2 = Math.max(0, harbor.collisions.getSupportHeight(cat.x, cat.z, cat.y).y);
         cat.vy -= 22 * dt;
         cat.y += cat.vy * dt;
         if (cat.y <= g2) {
@@ -1038,29 +1048,33 @@ async function boot(): Promise<void> {
         }
         catSpd = Math.hypot(cat.vx, cat.vz);
       } else if (harbor.boat.piloted) {
-        cat.x = harbor.boat.x + Math.sin(harbor.boat.yaw) * 1.4;
-        cat.z = harbor.boat.z + Math.cos(harbor.boat.yaw) * 1.4;
-        cat.y = 0.65;
+        cat.x = harbor.boat.x + Math.sin(harbor.boat.yaw) * 1.6;
+        cat.z = harbor.boat.z + Math.cos(harbor.boat.yaw) * 1.6;
+        cat.y = 0.78;
         cat.yaw = harbor.boat.yaw;
       } else if (harbor.train.riding) {
         cat.x = harbor.train.leadPos.x;
-        cat.z = harbor.train.leadPos.z - 1.2;
-        cat.y = harbor.train.leadPos.y + 2.25;
+        cat.z = harbor.train.leadPos.z - 1.4;
+        cat.y = harbor.train.leadPos.y + 2.55;
         cat.yaw = harbor.train.leadYaw;
       } else if (!seal.inWater) {
         const dx = seal.x - cat.x;
         const dz = seal.z - cat.z;
         const dist = Math.hypot(dx, dz);
-        if (dist > 2.4 && dist < 35) {
-          catSpd = Math.min(10.5, (dist - 1.8) * 2.5);
-          cat.x += (dx / dist) * catSpd * dt;
-          cat.z += (dz / dist) * catSpd * dt;
+        if (dist > 2.6 && dist < 42) {
+          catSpd = Math.min(11.5, (dist - 2.0) * 2.5);
+          const nx2 = cat.x + (dx / dist) * catSpd * dt;
+          const nz2 = cat.z + (dz / dist) * catSpd * dt;
+          const col2 = harbor.collisions.resolveHorizontal(nx2, nz2, cat.y, 0.55);
+          cat.x = col2.x;
+          cat.z = col2.z;
           cat.yaw = Math.atan2(dx, dz);
-        } else if (dist >= 35) {
-          cat.x = seal.x - 2.2;
-          cat.z = seal.z;
+        } else if (dist >= 42) {
+          const col2 = harbor.collisions.resolveHorizontal(seal.x - 2.4, seal.z, seal.y, 0.55);
+          cat.x = col2.x;
+          cat.z = col2.z;
         }
-        cat.y = Math.max(0.1, getTerrainHeight(cat.x, cat.z));
+        cat.y = Math.max(0.1, harbor.collisions.getSupportHeight(cat.x, cat.z, cat.y).y);
       }
       cat.updateAnimation(dt, elapsed, catSpd);
     }
@@ -1101,16 +1115,16 @@ async function boot(): Promise<void> {
     scene.render();
   });
 
-  // Dev inspection hook for camera/district/interior verification
+  // Dev inspection hook for camera/district/collision/interior verification
   (window as unknown as Record<string, unknown>).__sealDebug = {
     teleport: (x: number, z: number, yaw = 0) => {
       seal.x = x;
       seal.z = z;
-      seal.y = Math.max(0.1, getTerrainHeight(x, z));
+      seal.y = Math.max(0.1, harbor.collisions.getSupportHeight(x, z, 999).y);
       seal.yaw = yaw;
-      cat.x = x - 2.0;
+      cat.x = x - 2.2;
       cat.z = z;
-      cat.y = Math.max(0.1, getTerrainHeight(x - 2.0, z));
+      cat.y = Math.max(0.1, harbor.collisions.getSupportHeight(x - 2.2, z, 999).y);
       cat.yaw = yaw;
       camP1.target.set(seal.x, seal.y + 0.9, seal.z);
     },
@@ -1125,6 +1139,7 @@ async function boot(): Promise<void> {
     setHour: (h: number) => {
       tod.hour = h;
     },
+    getPos: () => ({ x: seal.x, y: seal.y, z: seal.z, inWater: seal.inWater, boxes: harbor.collisions.boxes.length, circles: harbor.collisions.circles.length, surfaces: harbor.collisions.surfaces.length }),
     enterDoor: (id: DoorPortal['id']) => {
       const door = harbor.doorways.find((d) => d.id === id);
       if (door) enterBuilding(door);

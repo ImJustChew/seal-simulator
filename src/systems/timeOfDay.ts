@@ -123,7 +123,7 @@ export class TimeOfDaySystem {
 
     this.scene.clearColor = new Color4(finalSky.r, finalSky.g, finalSky.b, 1);
     this.scene.fogColor = finalSky;
-    this.scene.fogDensity = weather === 'Rain' ? 0.0046 : weather === 'Snow' ? 0.0042 : 0.0019;
+    this.scene.fogDensity = weather === 'Rain' ? 0.0036 : weather === 'Snow' ? 0.0032 : 0.0011;
 
     // Sun & hemisphere intensities
     const weatherDim = weather === 'Rain' ? 0.68 : weather === 'Snow' ? 0.82 : 1.0;

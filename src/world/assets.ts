@@ -27,6 +27,7 @@ export interface BuildingOpts {
   shingle: [string, string, string];
   shutterHex: string;
   awningHex: string;
+  stories?: 1 | 2;
   hasChimney?: boolean;
   hasAwning?: boolean;
 }
@@ -326,14 +327,243 @@ export function createTimberBuilding(
     }
   };
 
+  const stories = opts.stories ?? (h >= 5.0 ? 2 : 1);
+  const gWinY = stories === 2 ? baseY + h * 0.27 : baseY + h * 0.56;
+
   if (w >= 4.4) {
-    addWindow(-w * 0.32, baseY + h * 0.56, -d / 2 - 0.04, 0, 0);
-    addWindow(w * 0.32, baseY + h * 0.56, -d / 2 - 0.04, 0, 1);
+    addWindow(-w * 0.32, gWinY, -d / 2 - 0.04, 0, 0);
+    addWindow(w * 0.32, gWinY, -d / 2 - 0.04, 0, 1);
   }
-  addWindow(-w / 2 - 0.04, baseY + h * 0.56, 0, Math.PI / 2, 2);
-  addWindow(w / 2 + 0.04, baseY + h * 0.56, 0, -Math.PI / 2, 3);
+  addWindow(-w / 2 - 0.04, gWinY, 0, Math.PI / 2, 2);
+  addWindow(w / 2 + 0.04, gWinY, 0, -Math.PI / 2, 3);
+
+  // Second story timber belt course + full upper row of glowing windows!
+  if (stories === 2) {
+    const beltY = baseY + h * 0.52;
+    const belt = MeshBuilder.CreateBox(`${opts.name}_belt`, { width: w + 0.22, height: 0.18, depth: d + 0.22 }, scene);
+    belt.position.y = beltY;
+    belt.material = timberMat;
+    belt.parent = g;
+
+    const uWinY = baseY + h * 0.76;
+    addWindow(0, uWinY, -d / 2 - 0.04, 0, 4);
+    if (w >= 7.5) {
+      addWindow(-w * 0.32, uWinY, -d / 2 - 0.04, 0, 5);
+      addWindow(w * 0.32, uWinY, -d / 2 - 0.04, 0, 6);
+    }
+    addWindow(-w / 2 - 0.04, uWinY, 0, Math.PI / 2, 7);
+    addWindow(w / 2 + 0.04, uWinY, 0, -Math.PI / 2, 8);
+  }
 
   return g;
+}
+
+/**
+ * Grand Clock Square Stone Clock Tower (right behind Seal Fountain, matching Page 1 Concept Art!)
+ */
+export function createClockTower(scene: Scene, tod: TimeOfDaySystem, shadowGen?: ShadowGenerator): TransformNode {
+  const g = new TransformNode('clock_square_tower', scene);
+  const stoneMat = new StandardMaterial('ct_stone', scene);
+  stoneMat.diffuseTexture = getStoneWallTex(scene, 2, 3);
+  stoneMat.specularColor.set(0.06, 0.06, 0.06);
+  const creamMat = makePBRMat(scene, 'ct_cream', '#f6ecda');
+  const roofMat = makePBRMat(scene, 'ct_roof', '#547b8c');
+  const brassMat = makePBRMat(scene, 'ct_brass', '#e6bd57', 0.25);
+  const faceMat = new StandardMaterial('ct_face', scene);
+  faceMat.diffuseColor = Color3.FromHexString('#fff4cc');
+  faceMat.emissiveColor = new Color3(0.42, 0.34, 0.18);
+  tod.registerWindowMaterial(faceMat);
+
+  const cast = (m: Mesh) => {
+    m.receiveShadows = true;
+    shadowGen?.addShadowCaster(m);
+    return m;
+  };
+
+  const base = cast(MeshBuilder.CreateBox('ct_b', { width: 3.1, height: 1.6, depth: 3.1 }, scene));
+  base.position.y = 0.8;
+  base.material = stoneMat;
+  base.parent = g;
+
+  const shaft = cast(MeshBuilder.CreateBox('ct_s', { width: 2.4, height: 5.2, depth: 2.4 }, scene));
+  shaft.position.y = 4.2;
+  shaft.material = creamMat;
+  shaft.parent = g;
+
+  const belfry = cast(MeshBuilder.CreateBox('ct_bf', { width: 2.75, height: 1.8, depth: 2.75 }, scene));
+  belfry.position.y = 7.4;
+  belfry.material = stoneMat;
+  belfry.parent = g;
+
+  // 4 glowing clock dials on all sides!
+  for (let side = 0; side < 4; side++) {
+    const a = (side * Math.PI) / 2;
+    const dial = MeshBuilder.CreateCylinder(`ct_d_${side}`, { diameter: 1.45, height: 0.12, tessellation: 20 }, scene);
+    dial.rotation.x = Math.PI / 2;
+    dial.rotation.y = a;
+    dial.position.set(Math.sin(a) * 1.38, 7.4, Math.cos(a) * 1.38);
+    dial.material = faceMat;
+    dial.parent = g;
+
+    const rim = MeshBuilder.CreateTorus(`ct_r_${side}`, { diameter: 1.5, thickness: 0.12, tessellation: 20 }, scene);
+    rim.rotation.x = Math.PI / 2;
+    rim.rotation.y = a;
+    rim.position.set(Math.sin(a) * 1.42, 7.4, Math.cos(a) * 1.42);
+    rim.material = brassMat;
+    rim.parent = g;
+  }
+
+  const spire = cast(MeshBuilder.CreateCylinder('ct_sp', { diameterTop: 0.14, diameterBottom: 3.4, height: 2.6, tessellation: 4 }, scene));
+  spire.rotation.y = Math.PI / 4;
+  spire.position.y = 9.6;
+  spire.material = roofMat;
+  spire.parent = g;
+
+  const finial = MeshBuilder.CreateSphere('ct_fin', { diameter: 0.42, segments: 10 }, scene);
+  finial.position.y = 11.05;
+  finial.material = brassMat;
+  finial.parent = g;
+
+  return g;
+}
+
+/**
+ * Curved Stone Arch Pedestrian Bridge spanning the Harbor Canal between Market Street & Bath Lane!
+ */
+export function createStoneArchBridge(
+  scene: Scene,
+  spanX: number,
+  widthZ: number,
+  archRise: number,
+  shadowGen?: ShadowGenerator
+): TransformNode {
+  const g = new TransformNode('canal_stone_bridge', scene);
+  const stoneMat = new StandardMaterial('br_stone', scene);
+  stoneMat.diffuseTexture = getStoneWallTex(scene, 4, 1);
+  stoneMat.specularColor.set(0.06, 0.06, 0.06);
+  const cobbleMat = makePBRMat(scene, 'br_cob', '#e6d6bc');
+  const lampMat = new StandardMaterial('br_lamp', scene);
+  lampMat.emissiveColor = Color3.FromHexString('#ffd980');
+
+  const segs = 12;
+  const hw = spanX * 0.5;
+  for (let i = 0; i < segs; i++) {
+    const u0 = -1 + (i / segs) * 2;
+    const u1 = -1 + ((i + 1) / segs) * 2;
+    const um = (u0 + u1) * 0.5;
+    const x0 = u0 * hw;
+    const x1 = u1 * hw;
+    const y0 = archRise * (1 - u0 * u0);
+    const y1 = archRise * (1 - u1 * u1);
+    const ym = (y0 + y1) * 0.5;
+    const len = Math.hypot(x1 - x0, y1 - y0) + 0.15;
+    const tilt = Math.atan2(y1 - y0, x1 - x0);
+
+    // Roadway slab
+    const slab = MeshBuilder.CreateBox(`br_sl_${i}`, { width: len, height: 0.55, depth: widthZ }, scene);
+    slab.position.set(um * hw, ym - 0.25, 0);
+    slab.rotation.z = tilt;
+    slab.material = cobbleMat;
+    slab.receiveShadows = true;
+    slab.parent = g;
+    shadowGen?.addShadowCaster(slab);
+
+    // Stone masonry side parapets
+    for (const sz of [-1, 1]) {
+      const wall = MeshBuilder.CreateBox(`br_pw_${i}_${sz}`, { width: len + 0.08, height: 1.05, depth: 0.45 }, scene);
+      wall.position.set(um * hw, ym + 0.42, sz * (widthZ * 0.5 - 0.22));
+      wall.rotation.z = tilt;
+      wall.material = stoneMat;
+      wall.receiveShadows = true;
+      wall.parent = g;
+      shadowGen?.addShadowCaster(wall);
+    }
+  }
+
+  // Bridge stone piers anchoring both ends into the canal banks
+  for (const sx of [-1, 1]) {
+    const pier = MeshBuilder.CreateBox(`br_ab_${sx}`, { width: 3.2, height: 7.5, depth: widthZ + 0.6 }, scene);
+    pier.position.set(sx * (hw - 0.8), -3.8, 0);
+    pier.material = stoneMat;
+    pier.parent = g;
+  }
+
+  // Warm stone bollards at the crest
+  for (const sz of [-1, 1]) {
+    const l = MeshBuilder.CreateSphere(`br_lp_${sz}`, { diameter: 0.45, segments: 10 }, scene);
+    l.position.set(0, archRise + 1.25, sz * (widthZ * 0.5 - 0.22));
+    l.material = lampMat;
+    l.parent = g;
+  }
+
+  return g;
+}
+
+/**
+ * Grand Cream-and-Teal Waterfront Water Bus Transfer Pavilion (straight from Page 1 Concept Art!)
+ */
+export function createWaterBusStation(scene: Scene, tod: TimeOfDaySystem, shadowGen?: ShadowGenerator): TransformNode {
+  const g = new TransformNode('water_bus_station', scene);
+  const creamMat = makePBRMat(scene, 'wbs_cream', '#fff6e6');
+  const tealMat = makePBRMat(scene, 'wbs_teal', '#3c858f');
+  const woodMat = makePBRMat(scene, 'wbs_wood', '#6e4c35');
+  const glassMat = new StandardMaterial('wbs_glass', scene);
+  glassMat.diffuseColor = Color3.FromHexString('#ffe9b2');
+  glassMat.emissiveColor = new Color3(0.45, 0.36, 0.2);
+  tod.registerWindowMaterial(glassMat);
+
+  const cast = (m: Mesh) => {
+    m.receiveShadows = true;
+    shadowGen?.addShadowCaster(m);
+    return m;
+  };
+
+  // Central arched terminal hall (open pass-through arcade along Z!)
+  for (const sx of [-3.6, 3.6]) {
+    const pillar = cast(MeshBuilder.CreateBox(`wbs_p_${sx}`, { width: 1.6, height: 4.4, depth: 4.8 }, scene));
+    pillar.position.set(sx, 2.2, 0);
+    pillar.material = creamMat;
+    pillar.parent = g;
+  }
+  const archRoof = cast(MeshBuilder.CreateCylinder('wbs_arch', { diameter: 8.6, height: 5.4, tessellation: 20, arc: 0.5 }, scene));
+  archRoof.rotation.x = Math.PI / 2;
+  archRoof.position.set(0, 4.2, 0);
+  archRoof.material = tealMat;
+  archRoof.parent = g;
+
+  const frontClock = MeshBuilder.CreateCylinder('wbs_clk', { diameter: 1.6, height: 0.2, tessellation: 18 }, scene);
+  frontClock.rotation.x = Math.PI / 2;
+  frontClock.position.set(0, 5.4, -2.75);
+  frontClock.material = glassMat;
+  frontClock.parent = g;
+
+  // Flanking open teal roof colonnade wings!
+  for (const side of [-1, 1]) {
+    const wingRoof = cast(MeshBuilder.CreateBox(`wbs_wr_${side}`, { width: 7.2, height: 0.45, depth: 4.4 }, scene));
+    wingRoof.position.set(side * 7.8, 3.6, 0);
+    wingRoof.material = tealMat;
+    wingRoof.parent = g;
+
+    for (const px of [5.4, 8.2, 10.8]) {
+      const col = MeshBuilder.CreateCylinder(`wbs_c_${side}_${px}`, { diameter: 0.26, height: 3.5 }, scene);
+      col.position.set(side * px, 1.75, -1.7);
+      col.material = woodMat;
+      col.parent = g;
+    }
+  }
+  return g;
+}
+
+/**
+ * Sculpted Coastal Cliff Rock Boulder!
+ */
+export function createCoastalBoulder(scene: Scene, radius: number, shadowGen?: ShadowGenerator): Mesh {
+  const rock = MeshBuilder.CreateIcoSphere(`rock_${Math.random()}`, { radius, subdivisions: 2 }, scene);
+  rock.scaling.set(1.25, 0.78, 1.05);
+  rock.material = makePBRMat(scene, 'coastal_rock_m', '#8d877f', 0.94);
+  rock.receiveShadows = true;
+  shadowGen?.addShadowCaster(rock);
+  return rock;
 }
 
 /**
