@@ -20,6 +20,7 @@ import { TimeOfDaySystem } from './systems/timeOfDay.ts';
 import { HarborWorld, DoorPortal } from './world/harborWorld.ts';
 import { buildDetailedInterior, InteriorInstance, VENUE_MENUS } from './world/interiors.ts';
 import { getDistrictName, getSurfaceType, getTerrainHeight, getTerrainNormal, WORLD_HALF } from './world/terrain.ts';
+import { SKI_COURSE_TOTAL_LENGTH, SKI_COURSE_WAYPOINTS } from './world/skiCourseData.ts';
 import { SealEntity } from './entities/seal.ts';
 import { CatEntity } from './entities/cat.ts';
 import { SealMailUI } from './ui/ui.ts';
@@ -520,9 +521,9 @@ async function boot(): Promise<void> {
       return { type: 'board_train', label: '[F] Hop Aboard the Bell Loop Local Train 🚂' };
     }
 
-    // Ski-Lift Post at base of Snow Peak -> instant scenic ride to +30m Summit!
-    if (Math.hypot(seal.x - harbor.skiLiftBase.x, seal.z - harbor.skiLiftBase.z) < 4.5) {
-      return { type: 'ski_lift', label: '[F] Take Ski Lift to +30m Snow Peak Summit! ⛷️' };
+    // Ski-Lift Boarding Station at base of Snow Peak -> REAL Animated Chairlift Ride to +106m Summit!
+    if (!harbor.skiLift.riding && Math.hypot(seal.x - harbor.skiLiftBase.x, seal.z - harbor.skiLiftBase.z) < 9.0) {
+      return { type: 'ski_lift', label: '[F] Board Animated Alpine Chairlift to +106m Summit! 🚠⛷️' };
     }
 
     // Town Hall Outdoor Desk!
@@ -659,17 +660,11 @@ async function boot(): Promise<void> {
         audio.playJump(false);
         break;
       case 'ski_lift':
-        fadeTransition(() => {
-          seal.x = harbor.skiSummit.x;
-          seal.y = harbor.skiSummit.y;
-          seal.z = harbor.skiSummit.z;
-          seal.yaw = -2.4;
-          cat.x = seal.x - 2.2;
-          cat.z = seal.z;
-          cat.y = getTerrainHeight(cat.x, cat.z);
-          audio.playBell();
-          showSpeech('HOLD SHIFT TO SKI DOWN SNOW PEAK!! ⛷️');
-        });
+        harbor.skiLift.riding = true;
+        harbor.skiLift.riderT = 0.02;
+        skiRun.active = false;
+        audio.playBell();
+        showSpeech('RIDING ALPINE CHAIRLIFT TO +106m SUMMIT! ([Space] Skip) 🚠');
         break;
       case 'deliver_story_letter': {
         const res = economy.completeStoryLetter(near.payload as string);
@@ -776,7 +771,20 @@ async function boot(): Promise<void> {
     // P1 Actions
     if (code === 'Space') {
       e.preventDefault();
-      if (harbor.boat.piloted) {
+      if (harbor.skiLift.riding) {
+        // Instant fast-forward to Summit Start & enter Ski Game Mode!
+        harbor.skiLift.riding = false;
+        harbor.skiLift.riderT = 0;
+        enterSkiModeAtSummit();
+      } else if (harbor.skiLift.riding) {
+        // Button Cat sits happily right next to Seal on the moving wooden ski-lift bench!
+        const sideX = Math.cos(harbor.skiLift.chairYaw) * 0.58;
+        const sideZ = -Math.sin(harbor.skiLift.chairYaw) * 0.58;
+        cat.x = harbor.skiLift.chairPos.x + sideX;
+        cat.z = harbor.skiLift.chairPos.z + sideZ;
+        cat.y = harbor.skiLift.chairPos.y - 2.38;
+        cat.yaw = harbor.skiLift.chairYaw;
+      } else if (harbor.boat.piloted) {
         harbor.boat.piloted = false;
         seal.vy = 8.5;
         seal.grounded = false;
@@ -787,11 +795,14 @@ async function boot(): Promise<void> {
         seal.grounded = false;
         audio.playJump(false);
       } else if (seal.grounded || seal.inWater) {
-        seal.vy = seal.inWater ? 9.5 : 8.2;
+        seal.vy = seal.inWater ? 9.5 : skiRun.active ? 10.2 : 8.2;
         seal.grounded = false;
         seal.triggerSquash(5.5);
         audio.playJump(false);
       }
+    } else if (code === 'Backspace' && skiRun.active) {
+      skiRun.active = false;
+      showSpeech('EXITED SKI GAME MODE');
     } else if (code === 'KeyE') {
       if (harbor.boat.piloted || harbor.train.riding) {
         audio.playBell();
@@ -841,6 +852,31 @@ async function boot(): Promise<void> {
   // =========================================================
   // 9. MAIN BABYLON.JS RENDER & PHYSICS LOOP
   // =========================================================
+  // Live 1.1km Dedicated Alpine Ski Game Mode State!
+  const skiRun = { active: false, elapsed: 0, gatesHit: 0, speed: 12.0 };
+
+  function enterSkiModeAtSummit(): void {
+    seal.x = harbor.skiSummit.x;
+    seal.y = harbor.skiSummit.y;
+    seal.z = harbor.skiSummit.z;
+    seal.yaw = -Math.PI / 2; // Facing west down Leg 1 Summit Ridge Slalom!
+    seal.vx = -10;
+    seal.vz = 0;
+    cat.x = seal.x;
+    cat.z = seal.z + 2.4;
+    cat.y = getTerrainHeight(cat.x, cat.z);
+    skiRun.active = true;
+    skiRun.elapsed = 0;
+    skiRun.gatesHit = 0;
+    skiRun.speed = 11.5;
+    harbor.bellGates.forEach((g) => (g.hitInRun = false));
+    camP1.alpha = -seal.yaw - Math.PI / 2;
+    camP1.beta = 1.02;
+    camP1.radius = 12.5;
+    audio.playBell();
+    showSpeech('SKI GAME MODE! A/D CARVE · W TUCK · S BRAKE · SPACE JUMP ⛷️');
+  }
+
   let elapsed = 0;
 
   engine.runRenderLoop(() => {
@@ -915,15 +951,68 @@ async function boot(): Promise<void> {
     const sliding = Boolean(keys['ShiftLeft']);
 
     // =========================================================
-    // P1 SEAL MOVEMENT + REAL SNOW PEAK SKI SLOPE CARVING PHYSICS!
+    // P1 SEAL MOVEMENT — ANIMATED CHAIRLIFT / DEDICATED SKI GAME MODE / FREE EXPLORATION!
     // =========================================================
     let slopePitch = 0;
-    if (harbor.train.riding && !activeInterior) {
+    const effectiveSliding = sliding || skiRun.active;
+
+    if (harbor.skiLift.riding && !activeInterior) {
+      // Positioned cleanly by animated chairlift inside harbor.update()!
+      seal.vx = 0;
+      seal.vz = 0;
+    } else if (harbor.train.riding && !activeInterior) {
       seal.x = harbor.train.leadPos.x;
       seal.y = harbor.train.leadPos.y + 2.25;
       seal.z = harbor.train.leadPos.z;
       seal.yaw = harbor.train.leadYaw;
       seal.grounded = true;
+    } else if (skiRun.active && !activeInterior) {
+      // DEDICATED ALPINE SKI GAME MODE: True downhill carving, edge-grip steering, tuck & snowplow brake!
+      const surf = getSurfaceType(seal.x, seal.z);
+      seal.onSnow = true;
+      const steer = right; // A (-1) carves left, D (+1) carves right!
+      seal.yaw += steer * 2.25 * dt;
+
+      const targetSpd = fwd > 0 ? (surf === 'ice' ? 19.2 : 16.8) : fwd < 0 ? 7.2 : surf === 'ice' ? 16.5 : 13.8;
+      skiRun.speed += (targetSpd - skiRun.speed) * (1 - Math.exp(-3.4 * dt));
+
+      const norm = getTerrainNormal(seal.x, seal.z);
+      const dirX = Math.sin(seal.yaw);
+      const dirZ = Math.cos(seal.yaw);
+      // Slight natural gravity assist along the slope + locked carving forward speed!
+      seal.vx = dirX * skiRun.speed + norm.x * 3.8;
+      seal.vz = dirZ * skiRun.speed + norm.z * 3.8;
+
+      const lim = WORLD_HALF - 6;
+      const rawX = Math.max(-lim, Math.min(lim, seal.x + seal.vx * dt));
+      const rawZ = Math.max(-lim, Math.min(lim, seal.z + seal.vz * dt));
+      const col = harbor.collisions.resolveHorizontal(rawX, rawZ, seal.y, 0.72);
+      if (col.hit) skiRun.speed = Math.max(6.5, skiRun.speed * 0.86);
+      seal.x = col.x;
+      seal.z = col.z;
+
+      const sup = harbor.collisions.getSupportHeight(seal.x, seal.z, seal.y);
+      const gh = sup.y;
+      const sNorm = sup.onDeck ? Vector3.Up() : norm;
+      slopePitch = Math.asin(Math.max(-0.55, Math.min(0.55, -(sNorm.x * dirX + sNorm.z * dirZ))));
+
+      seal.inWater = false;
+      seal.vy -= 22 * dt;
+      seal.y += seal.vy * dt;
+      if (seal.y <= gh) {
+        seal.y = gh;
+        seal.vy = 0;
+        seal.grounded = true;
+      }
+
+      // Dynamic Behind-the-Seal Alpine Ski Chase Camera!
+      const desiredAlpha = -seal.yaw - Math.PI / 2;
+      let aDiff = desiredAlpha - camP1.alpha;
+      while (aDiff > Math.PI) aDiff -= Math.PI * 2;
+      while (aDiff < -Math.PI) aDiff += Math.PI * 2;
+      camP1.alpha += aDiff * (1 - Math.exp(-5.5 * dt));
+      camP1.beta += (1.02 - camP1.beta) * (1 - Math.exp(-4.5 * dt));
+      camP1.radius += (12.5 - camP1.radius) * (1 - Math.exp(-4.5 * dt));
     } else if (!harbor.boat.piloted || activeInterior) {
       const surf = activeInterior ? 'path' : getSurfaceType(seal.x, seal.z);
       seal.onSnow = surf === 'snow' || surf === 'ice';
@@ -937,17 +1026,17 @@ async function boot(): Promise<void> {
         seal.vx += (moveX * baseSpd - seal.vx) * (1 - Math.exp(-accel * dt));
         seal.vz += (moveZ * baseSpd - seal.vz) * (1 - Math.exp(-accel * dt));
 
-        // Real gravity acceleration downhill when skiing/sliding on Snow Peak Mountain!!
+        // Cap max technical alpine ski speed so 1.1km course averages ~65–85s (min 1 min playtime!)
         if (!activeInterior && seal.grounded && (sliding || surf === 'ice')) {
           const norm = getTerrainNormal(seal.x, seal.z);
-          const slopePush = surf === 'snow' ? 28.0 : 12.0;
+          const slopePush = surf === 'ice' ? 24.0 : surf === 'snow' ? 19.0 : 10.0;
           seal.vx += norm.x * slopePush * dt;
           seal.vz += norm.z * slopePush * dt;
-          // Cap max thrilling ski speed!
+          const maxSpd = surf === 'ice' ? 19.5 : 17.5;
           const curSpd = Math.hypot(seal.vx, seal.vz);
-          if (curSpd > 22) {
-            seal.vx = (seal.vx / curSpd) * 22;
-            seal.vz = (seal.vz / curSpd) * 22;
+          if (curSpd > maxSpd) {
+            seal.vx = (seal.vx / curSpd) * maxSpd;
+            seal.vz = (seal.vz / curSpd) * maxSpd;
           }
         }
 
@@ -1047,6 +1136,14 @@ async function boot(): Promise<void> {
           cat.grounded = true;
         }
         catSpd = Math.hypot(cat.vx, cat.vz);
+      } else if (harbor.skiLift.riding) {
+        // Button Cat sits happily right next to Seal on the moving wooden ski-lift bench!
+        const sideX = Math.cos(harbor.skiLift.chairYaw) * 0.58;
+        const sideZ = -Math.sin(harbor.skiLift.chairYaw) * 0.58;
+        cat.x = harbor.skiLift.chairPos.x + sideX;
+        cat.z = harbor.skiLift.chairPos.z + sideZ;
+        cat.y = harbor.skiLift.chairPos.y - 2.38;
+        cat.yaw = harbor.skiLift.chairYaw;
       } else if (harbor.boat.piloted) {
         cat.x = harbor.boat.x + Math.sin(harbor.boat.yaw) * 1.6;
         cat.z = harbor.boat.z + Math.cos(harbor.boat.yaw) * 1.6;
@@ -1080,7 +1177,7 @@ async function boot(): Promise<void> {
     }
 
     // Animate Seal + World / Interior
-    seal.updateAnimation(dt, elapsed, moveLen, sliding, slopePitch, {
+    seal.updateAnimation(dt, elapsed, skiRun.active ? 1.0 : moveLen, effectiveSliding, slopePitch, {
       onStep: () => audio.playStep(),
       onSlap: () => audio.playBellySlap(),
       onClap: () => audio.playClap(),
@@ -1089,10 +1186,55 @@ async function boot(): Promise<void> {
     if (activeInterior) {
       activeInterior.update(dt, elapsed);
     } else {
-      harbor.update(dt, elapsed, seal, moveX, moveZ, () => {
-        audio.playBell();
-        showSpeech('DING! CLEAN SKI GATE! ⛷️');
-      });
+      // Auto-enter Ski Game Mode if player walks into Summit Start Arch!
+      if (!skiRun.active && !harbor.skiLift.riding && Math.hypot(seal.x - harbor.skiStartPoint.x, seal.z - harbor.skiStartPoint.z) < 7.5 && seal.y > 98) {
+        enterSkiModeAtSummit();
+      }
+      if (skiRun.active) {
+        skiRun.elapsed += dt;
+        if (Math.hypot(seal.x - harbor.skiFinishPoint.x, seal.z - harbor.skiFinishPoint.z) < 10.5 && seal.y < 12) {
+          skiRun.active = false;
+          const secs = skiRun.elapsed;
+          const mins = Math.floor(secs / 60);
+          const rem = (secs % 60).toFixed(1).padStart(4, '0');
+          const reward = 45 + skiRun.gatesHit * 3;
+          economy.addShells(reward);
+          audio.playChime();
+          showSpeech(`FINISH ${mins}:${rem}! ${skiRun.gatesHit}/${harbor.bellGates.length} GATES (+${reward} 🐚) 🏆`);
+        }
+      }
+
+      harbor.update(
+        dt,
+        elapsed,
+        seal,
+        moveX,
+        moveZ,
+        () => {
+          audio.playBell();
+          if (skiRun.active) skiRun.gatesHit = harbor.bellGates.filter((g) => g.hitInRun).length;
+          showSpeech(`DING! GATE ${skiRun.gatesHit}/${harbor.bellGates.length} ⛷️`);
+        },
+        () => {
+          audio.playJump(true);
+          showSpeech('BIG AIR!! 🦭❄️');
+        },
+        () => {
+          audio.playBark();
+          showSpeech('WHEEE!! BOAT SLIDE!! 🛝');
+        },
+        () => {
+          enterSkiModeAtSummit();
+        }
+      );
+
+      // Scenic trailing camera while riding the Animated Alpine Chairlift!
+      if (harbor.skiLift.riding) {
+        const liftAlpha = -harbor.skiLift.chairYaw - Math.PI / 2 + 0.35;
+        camP1.alpha += (liftAlpha - camP1.alpha) * (1 - Math.exp(-3 * dt));
+        camP1.beta += (1.12 - camP1.beta) * (1 - Math.exp(-3 * dt));
+        camP1.radius += (16 - camP1.radius) * (1 - Math.exp(-3 * dt));
+      }
     }
 
     // Smooth camera follow targets (preserving user's free 360° orbit!)
@@ -1104,10 +1246,23 @@ async function boot(): Promise<void> {
     }
 
     // Update Minimal HUD, Context Prompt & Minimap!
-    const distName = activeInterior ? activeInterior.name : getDistrictName(seal.x, seal.z);
+    let distName = activeInterior ? activeInterior.name : getDistrictName(seal.x, seal.z);
+    if (harbor.skiLift.riding) {
+      distName = `🚠 Chairlift Ascent · ${Math.round(harbor.skiLift.riderT * 100)}%`;
+    } else if (skiRun.active && !activeInterior) {
+      const m = Math.floor(skiRun.elapsed / 60);
+      const s = (skiRun.elapsed % 60).toFixed(1).padStart(4, '0');
+      const kmh = Math.round(Math.hypot(seal.vx, seal.vz) * 3.2);
+      distName = `⛷️ SKI MODE · ${m}:${s} · ${kmh} km/h · ${skiRun.gatesHit}/${harbor.bellGates.length} Gates`;
+    }
     ui.updateStatusBar(tod.formatClock(), tod.getTimeIcon(), distName);
     const near = findP1Interactable();
-    ui.setContextPrompt(near?.label ?? null);
+    const skiHint = harbor.skiLift.riding
+      ? '[Space] Skip Lift to +106m Summit ⛷️'
+      : skiRun.active
+        ? '[A/D] Carve · [W] Tuck · [S] Brake · [Space] Jump · [Backspace] Exit Ski Mode'
+        : near?.label ?? null;
+    ui.setContextPrompt(skiHint);
     if (!activeInterior) {
       ui.drawMinimap(seal, cat, harbor.boat, harbor.getActiveBeaconTarget());
     }
@@ -1140,6 +1295,57 @@ async function boot(): Promise<void> {
       tod.hour = h;
     },
     getPos: () => ({ x: seal.x, y: seal.y, z: seal.z, inWater: seal.inWater, boxes: harbor.collisions.boxes.length, circles: harbor.collisions.circles.length, surfaces: harbor.collisions.surfaces.length }),
+    auditWorld: () => {
+      // 1. Check minimum distance from every Bell Loop rail point to every building collider!
+      let minTrainBuildingClearance = Infinity;
+      let closestBldg = '';
+      for (const pt of harbor.train.curvePoints) {
+        for (const b of harbor.collisions.boxes) {
+          if (!b.label || b.label.includes('viaduct') || b.label.includes('station') || b.label.includes('rail') || b.label.includes('bench') || b.label.includes('fence') || b.label.includes('bridge')) continue;
+          const dx = pt.x - b.cx;
+          const dz = pt.z - b.cz;
+          const lx = dx * b.cosR - dz * b.sinR;
+          const lz = dx * b.sinR + dz * b.cosR;
+          const cx = Math.max(-b.halfW, Math.min(b.halfW, lx));
+          const cz = Math.max(-b.halfD, Math.min(b.halfD, lz));
+          const dist = Math.hypot(lx - cx, lz - cz);
+          if (dist < minTrainBuildingClearance) {
+            minTrainBuildingClearance = dist;
+            closestBldg = b.label;
+          }
+        }
+      }
+      // 2. Check final ski runout slope angle!
+      const last = SKI_COURSE_WAYPOINTS[SKI_COURSE_WAYPOINTS.length - 1];
+      const prev = SKI_COURSE_WAYPOINTS[SKI_COURSE_WAYPOINTS.length - 2];
+      const runoutDist = Math.hypot(last.x - prev.x, last.z - prev.z);
+      const runoutSlopeDeg = (Math.atan2(Math.abs(prev.y - last.y), runoutDist) * 180) / Math.PI;
+      return {
+        skiCourseMeters: Math.round(SKI_COURSE_TOTAL_LENGTH),
+        estMinPlaytimeSeconds: Math.round(SKI_COURSE_TOTAL_LENGTH / 15.2),
+        bellGatesCount: harbor.bellGates.length,
+        jumpsCount: harbor.skiJumps.length,
+        runoutSlopeDeg: Number(runoutSlopeDeg.toFixed(1)),
+        hotSpringInnY: Number(getTerrainHeight(196, 171).toFixed(1)),
+        summitHutY: Number(getTerrainHeight(256, 252).toFixed(1)),
+        minTrainBuildingClearance: Number(minTrainBuildingClearance.toFixed(2)),
+        closestBldg,
+        colliders: {
+          boxes: harbor.collisions.boxes.length,
+          circles: harbor.collisions.circles.length,
+          surfaces: harbor.collisions.surfaces.length,
+        },
+      };
+    },
+    startChairlift: (t = 0.45) => {
+      harbor.skiLift.riding = true;
+      harbor.skiLift.riderT = t;
+      skiRun.active = false;
+    },
+    startSkiMode: () => {
+      harbor.skiLift.riding = false;
+      enterSkiModeAtSummit();
+    },
     enterDoor: (id: DoorPortal['id']) => {
       const door = harbor.doorways.find((d) => d.id === id);
       if (door) enterBuilding(door);

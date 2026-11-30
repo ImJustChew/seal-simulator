@@ -129,11 +129,11 @@ export class SealMailUI {
     ctx.fillStyle = '#47a9c2';
     ctx.fillRect(canX - 2, canTop, 4, coastY - canTop + 2);
 
-    // Massive Snow Peak Mountain (NE)
-    const [spX, spY] = toPx(118, 118);
+    // Massive +106m Snow Peak Alpine Massif (NE)
+    const [spX, spY] = toPx(168, 152);
     ctx.fillStyle = '#eef5fb';
     ctx.beginPath();
-    ctx.arc(spX, spY, 36, 0, Math.PI * 2);
+    ctx.arc(spX, spY, 44, 0, Math.PI * 2);
     ctx.fill();
 
     // Seabreeze Park peninsula (SE)
