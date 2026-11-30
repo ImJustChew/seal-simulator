@@ -512,42 +512,45 @@ export function createSeal(scene) {
   scene.add(groundShadow);
 
   // =========================================================
-  // MATERIALS
+  // MATERIALS — Velvety Plush Storybook PBR (No Harsh Banding!)
   // =========================================================
-  const bodyMat = new THREE.MeshToonMaterial({
+  const bodyMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: getCoatTexture(SEAL_COATS[0]),
-    gradientMap: getSoftToonGradient(),
+    roughness: 0.88,
+    metalness: 0.0,
   });
-  const limbMat = new THREE.MeshToonMaterial({
+  const limbMat = new THREE.MeshStandardMaterial({
     color: new THREE.Color(SEAL_COATS[0].bodyHex),
-    gradientMap: getSoftToonGradient(),
+    roughness: 0.88,
+    metalness: 0.0,
   });
-  const muzzleMat = new THREE.MeshToonMaterial({
+  const muzzleMat = new THREE.MeshStandardMaterial({
     color: new THREE.Color(SEAL_COATS[0].bellyHex),
-    gradientMap: getSoftToonGradient(),
+    roughness: 0.86,
+    metalness: 0.0,
   });
   const blushMat = new THREE.MeshBasicMaterial({
     color: SEAL_COATS[0].blush,
     transparent: true,
-    opacity: 0.56,
+    opacity: 0.46,
   });
-  const noseMat = makeGlossy(SEAL_COATS[0].nose, { roughness: 0.12 });
-  const eyeBallMat = makeGlossy(0x131114, { roughness: 0.03, metalness: 0.1 });
+  const noseMat = makeGlossy(SEAL_COATS[0].nose, { roughness: 0.1 });
+  const eyeBallMat = makeGlossy(0x110f13, { roughness: 0.02, metalness: 0.12 });
   const eyeWarmRimMat = new THREE.MeshBasicMaterial({
-    color: 0x45352d,
+    color: 0x574035,
     transparent: true,
-    opacity: 0.45,
+    opacity: 0.48,
   });
   const highlightMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const inkMat = new THREE.MeshBasicMaterial({ color: 0x2d2424 });
-  const mouthInsideMat = new THREE.MeshToonMaterial({
+  const mouthInsideMat = new THREE.MeshStandardMaterial({
     color: 0xd96877,
-    gradientMap: getSoftToonGradient(),
+    roughness: 0.72,
   });
-  const tongueMat = new THREE.MeshToonMaterial({
+  const tongueMat = new THREE.MeshStandardMaterial({
     color: 0xffa6b3,
-    gradientMap: getSoftToonGradient(),
+    roughness: 0.55,
   });
   const whiskerMat = new THREE.MeshBasicMaterial({ color: 0x6c615b });
   const starMat = new THREE.MeshBasicMaterial({ color: 0xffe46b });
@@ -645,22 +648,22 @@ export function createSeal(scene) {
     faceGroup.add(earDot);
   }
 
-  // Twin plush `:3` whisker cheek pillows nestled cleanly onto the snout!
+  // Twin plush `:3` whisker cheek pillows seamlessly nestled onto the snout!
   const muzzleGroup = new THREE.Group();
-  muzzleGroup.position.set(0, -0.052, 0.215);
+  muzzleGroup.position.set(0, -0.048, 0.198);
   faceGroup.add(muzzleGroup);
 
   for (const side of [-1, 1]) {
-    const pad = new THREE.Mesh(new THREE.SphereGeometry(0.096, 18, 14), muzzleMat);
-    pad.scale.set(1.12, 0.84, 0.78);
-    pad.position.set(side * 0.072, 0, 0.01);
+    const pad = new THREE.Mesh(new THREE.SphereGeometry(0.092, 18, 14), muzzleMat);
+    pad.scale.set(1.08, 0.8, 0.72);
+    pad.position.set(side * 0.066, 0, 0.01);
     pad.castShadow = true;
     muzzleGroup.add(pad);
 
     // Tiny adorable whisker freckle dots on each cheek pad!
     for (let d = 0; d < 3; d++) {
-      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0065, 6, 6), whiskerMat);
-      dot.position.set(side * (0.068 + d * 0.022), -0.008 + (d % 2) * 0.015, 0.078 - d * 0.008);
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.006, 6, 6), whiskerMat);
+      dot.position.set(side * (0.064 + d * 0.02), -0.006 + (d % 2) * 0.014, 0.07 - d * 0.007);
       muzzleGroup.add(dot);
     }
   }
@@ -754,38 +757,39 @@ export function createSeal(scene) {
     browDot.rotation.z = side * -0.25;
     faceGroup.add(browDot);
 
-    // Normal glossy boba pearl eye
+    // Normal glossy boba pearl eye (slightly larger & tilted up for isometric cuteness!)
     const eyeGroup = new THREE.Group();
     eyeGroup.position.copy(eyePos);
     eyeGroup.rotation.y = side * 0.24;
+    eyeGroup.rotation.x = -0.1;
 
     // Soft plush eye socket cushion ring so eye looks nestled into fur!
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.066, 0.013, 8, 20), limbMat);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.073, 0.014, 8, 22), limbMat);
     rim.position.z = 0.008;
     eyeGroup.add(rim);
 
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.066, 20, 18), eyeBallMat);
-    ball.scale.set(0.98, 1.07, 0.82);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.073, 22, 18), eyeBallMat);
+    ball.scale.set(0.98, 1.08, 0.82);
     eyeGroup.add(ball);
 
     // Subtle warm chocolate lower crescent glow inside the boba eye
-    const warmArc = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.011, 6, 12, Math.PI), eyeWarmRimMat);
+    const warmArc = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.012, 6, 12, Math.PI), eyeWarmRimMat);
     warmArc.rotation.z = Math.PI;
-    warmArc.position.set(0, -0.008, 0.046);
+    warmArc.position.set(0, -0.009, 0.052);
     eyeGroup.add(warmArc);
 
     // Crisp twin white specular catchlights (big top-left + tiny bottom-right)
-    const hlBig = new THREE.Mesh(new THREE.SphereGeometry(0.023, 10, 10), highlightMat);
-    hlBig.position.set(-0.02, 0.025, 0.049);
+    const hlBig = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 10), highlightMat);
+    hlBig.position.set(-0.022, 0.028, 0.055);
     eyeGroup.add(hlBig);
 
-    const hlSmall = new THREE.Mesh(new THREE.SphereGeometry(0.01, 8, 8), highlightMat);
-    hlSmall.position.set(0.021, -0.02, 0.05);
+    const hlSmall = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 8), highlightMat);
+    hlSmall.position.set(0.023, -0.022, 0.056);
     eyeGroup.add(hlSmall);
 
     // Smooth curved fur eyelid for natural blinks
     const lid = new THREE.Mesh(
-      new THREE.SphereGeometry(0.072, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      new THREE.SphereGeometry(0.079, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56),
       limbMat
     );
     lid.scale.set(1.0, 1.09, 0.9);

@@ -104,9 +104,10 @@ export function getSoftToonGradient() {
 }
 
 export function makeMatte(color, options = {}) {
-  return new THREE.MeshToonMaterial({
+  return new THREE.MeshStandardMaterial({
     color,
-    gradientMap: getSoftToonGradient(),
+    roughness: 0.86,
+    metalness: 0.0,
     ...options,
   });
 }
