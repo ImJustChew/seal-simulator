@@ -1,34 +1,32 @@
-# 🦭 Untitled Seal Simulator
+# 🦭 Seal Mail — Harbor Town & Seal Simulator
 
-An isometric pastel 3D seal simulator inspired by *Untitled Goose Game*, built with Three.js and Vite.
+A cozy 3D isometric mail-delivery, village-building, and seal-simulation adventure built with Three.js and Vite — inspired by *Untitled Goose Game* and the **Seal Mail / Harbor Freight** town design.
 
-## Features
+## Playable Vertical Slice
 
-- **Seamless Sculpted 3D Baby Seal**: Continuous `SkinnedMesh` teardrop body with a 5-bone skeletal spine, sculpted flippers and hind flukes, procedural painterly fur coats (*Baby Harp*, *Spotted Harbor*, *Mochi Milk Tea*, *Sakura Mochi*), curved whiskers, glossy boba eyes, and 5 facial expressions.
-- **13+ Cute Animations**: Gallumphing, torpedo belly slides, jumping & super bed bounces, buoyant swimming, belly slaps, happy flipper claps, chonky barrel rolls, banana pose, belly Beyblade spins, neckless blorb naps, barking with comic speech bubbles, grabbing toys, and wearing hats!
-- **3 Isometric Storybook Scenes**:
-  - **🛏️ Cozy Bedroom** — Springy bouncy bed, knitted pouf, toggleable cozy bedside lamp, hopping alarm clock, swaying plant, full-length mirror, plushie fibsh, bunny slippers, rubber ducky, and wearable golden paper crown.
-  - **🏖️ Sunny Beach** — Animated turquoise cove with swimming waves, wooden diving pier, sunbathing basking rock, striped umbrella & towel, scuttling beach crab, wearable straw sun hat, and golden sunset lighting.
-  - **🎪 Aquarium Show** — Raised pastel stage with bouncy Star Podium, cutaway clear-glass swimming tank, floating performance hoop to leap through, ringable brass fish bell, wearable captain sailor cap, and 14 cheering spectators!
-- **Reactive Web Audio Soundscape**: Synthesized *Untitled Goose Game*–style solo piano notes, seal barks, belly slaps, flipper claps, splashes, stage bell dings, and audience applause.
+- **📮 Harbor Town & Harbor Freight**:
+  - **Post Office Central & Rotating Mail Board**: Accept mail runs, Harbor Freight boat contracts, sushi shifts, and farm produce orders; collect Harbor Letters and earn Shells (`🐚`) with persistent `localStorage` saving.
+  - **Driveable 3-Slot Cargo Boat (*Puddle Post*)**: Hop aboard (`F`) with your calico cat companion to steer across the harbor bay between **Clock Square Pier**, **Farm Gate Dock**, **Bath Lane Dock**, and **Button Island** (complete with cherry blossoms, stone lantern, and Gray Seal Keeper).
+  - **Flipper Sushi Counter**: Balance fresh sushi plates on your seal's nose and bark (`E`) at the hungry diner to serve and earn shells.
+  - **Button & Flipper Tailor**: Spend shells on 14 wearable 3D catalog items across **Eyewear**, **Hats**, and **Neckwear** (Honey Round Sunglasses, Strawberry Heart Glasses, Starfish Sunglasses, Tin-Bell Sailor Cap, Blueberry Beret, Lemon Sun Hat, Fish-Dry Bow Tie, Hot Cocoa Scarf, and more!).
+  - **Cottage Lane Farm & Village Projects**: Plant, flipper-water, and harvest 6 farm beds, advance days (`🌅 Next Day`), and construct lasting landmarks (**Glass Greenhouse**, **Harbor Market Stall**, **Lantern Pier Archway**).
+  - **Calico Cat Companion (*Button*)**: Bespectacled 3D cat companion who follows you through town, boards the boat with you, and responds when called (`G`).
+- **Additional Playable Scenes**: Switch anytime to **🛏️ Cozy Bedroom**, **🏖️ Sunny Beach**, or **🎪 Aquarium Show**.
+- **Seamless Sculpted 3D Seal**: Continuous `SkinnedMesh` teardrop body with 5-bone skeletal spine, painterly fur coats, glossy boba eyes, curved whiskers, nose-balancing cargo socket, and 13+ animations.
 
 ## Controls
 
 | Key | Action |
 | --- | --- |
-| `WASD` / Arrows | Gallumph / Swim |
+| `WASD` / Arrows | Gallumph / Swim / Steer Boat |
 | `Shift` | Belly Slide (Zoomies) |
-| `Space` | Jump / Bed Bounce / Water Leap |
-| `E` / `H` / Click | Arf! / Bark (click seal to pet!) |
-| `F` / Right Click | Grab / Drop / Wear Hat / Interact |
-| `1` / `B` | Belly Slap |
-| `2` / `C` | Happy Flipper Clap |
-| `3` / `R` | Barrel Roll |
-| `4` / `V` | Banana Pose |
-| `5` / `T` | Belly Spin |
-| `6` / `Z` | Neckless Blorb Nap |
-| `M` | Cycle Fur Coat |
-| `L` | Toggle Lighting Mode |
+| `Space` | Jump / Bed Bounce / Leap off Boat |
+| `E` / `H` / Click | Arf! / Bark / Serve Sushi / Boat Bell |
+| `F` / Right Click | Interact / Board Boat / Load Cargo / Grab |
+| `G` | Call Button the Calico Cat |
+| `J` | Open Mail & Freight Board |
+| `1`–`6` | Belly Slap, Clap, Barrel Roll, Banana, Spin, Blorb Nap |
+| `M` / `L` | Cycle Fur Coat / Toggle Day & Evening Lantern Lighting |
 | Scroll Wheel | Zoom Camera |
 
 ## Run Locally
@@ -38,4 +36,4 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173` in your browser!
+Open `http://127.0.0.1:5173` in your browser!

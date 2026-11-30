@@ -4,9 +4,12 @@ import { PALETTE } from './materials.js';
 import { createBedroom } from './bedroom.js';
 import { createBeachScene } from './scenes/beach.js';
 import { createAquariumScene } from './scenes/aquarium.js';
+import { createHarborScene } from './scenes/harbor.js';
 import { createSeal } from './seal.js';
 import { createParticleSystem } from './particles.js';
 import { createSoundscape } from './audio.js';
+import { createEconomy } from './economy.js';
+import { createSealMailUI } from './ui.js';
 
 // =========================================================
 // 1. RENDERER, SCENE & TRUE ISOMETRIC ORTHOGRAPHIC CAMERA
@@ -25,18 +28,18 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.06;
 container.appendChild(renderer.domElement);
 
-let zoomFrustum = 11.4;
+let zoomFrustum = 13.0;
 const aspect = window.innerWidth / window.innerHeight;
 const camera = new THREE.OrthographicCamera(
   (-zoomFrustum * aspect) / 2,
   (zoomFrustum * aspect) / 2,
   zoomFrustum / 2,
   -zoomFrustum / 2,
-  -25,
-  65
+  -45,
+  95
 );
 
-const ISO_OFFSET = new THREE.Vector3(14, 13.5, 14);
+const ISO_OFFSET = new THREE.Vector3(18, 17.2, 18);
 const cameraFocus = new THREE.Vector3(0, 0.6, 0);
 camera.position.copy(cameraFocus).add(ISO_OFFSET);
 camera.lookAt(cameraFocus);
@@ -58,7 +61,8 @@ window.addEventListener('resize', () => {
 window.addEventListener(
   'wheel',
   (e) => {
-    zoomFrustum = THREE.MathUtils.clamp(zoomFrustum + e.deltaY * 0.008, 6.2, 16.5);
+    if (ui?.isOpen()) return;
+    zoomFrustum = THREE.MathUtils.clamp(zoomFrustum + e.deltaY * 0.009, 6.2, 22.0);
     updateCameraProjection();
   },
   { passive: true }
@@ -67,42 +71,46 @@ window.addEventListener(
 // =========================================================
 // 2. WARM STORYBOOK LIGHTING
 // =========================================================
-const hemiLight = new THREE.HemisphereLight(0xfffaf0, 0xd9c2a8, 0.88);
+const hemiLight = new THREE.HemisphereLight(0xfffaf0, 0xd9c2a8, 0.9);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xfff5dc, 1.55);
-sunLight.position.set(-9, 15, 7);
+const sunLight = new THREE.DirectionalLight(0xfff5dc, 1.6);
+sunLight.position.set(-14, 22, 11);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.width = 2048;
 sunLight.shadow.mapSize.height = 2048;
 sunLight.shadow.camera.near = 1;
-sunLight.shadow.camera.far = 38;
-sunLight.shadow.camera.left = -9.5;
-sunLight.shadow.camera.right = 9.5;
-sunLight.shadow.camera.top = 9.5;
-sunLight.shadow.camera.bottom = -9.5;
+sunLight.shadow.camera.far = 65;
+sunLight.shadow.camera.left = -20;
+sunLight.shadow.camera.right = 20;
+sunLight.shadow.camera.top = 20;
+sunLight.shadow.camera.bottom = -20;
 sunLight.shadow.bias = -0.0005;
-sunLight.shadow.normalBias = 0.025;
+sunLight.shadow.normalBias = 0.03;
 scene.add(sunLight);
 
-const fillLight = new THREE.DirectionalLight(0xffe6cc, 0.38);
-fillLight.position.set(8, 7, 10);
+const fillLight = new THREE.DirectionalLight(0xffe6cc, 0.36);
+fillLight.position.set(12, 10, 14);
 scene.add(fillLight);
 
 // =========================================================
-// 3. SEAL, PARTICLES, SOUNDSCAPE & MULTI-SCENE MANAGER!
+// 3. SEAL, ECONOMY, PARTICLES, AUDIO & MULTI-SCENE MANAGER
 // =========================================================
+const economy = createEconomy();
 const seal = createSeal(scene);
 const particles = createParticleSystem(scene);
 const audio = createSoundscape();
 
+// Apply persisted Button & Flipper Tailor outfits right on boot!
+seal.setOutfits(economy.state.equipped);
+
 const SCENE_FACTORIES = {
+  harbor: () => createHarborScene(economy),
   bedroom: createBedroom,
   beach: createBeachScene,
   aquarium: createAquariumScene,
 };
 
-// Persist completed To-Do IDs across scene switches!
 const completedTodos = new Set();
 const sceneCache = {};
 let activeWorld = null;
@@ -156,12 +164,81 @@ function applyWorldLighting() {
   lampLabelEl.textContent = preset.modeLabel;
 }
 
+// =========================================================
+// 4. FLOATING SPEECH BUBBLES & SEAL MAIL MODAL UI
+// =========================================================
+const speechLayer = document.getElementById('speech-layer');
+
+function showSpeechBubble(text, worldPos = null) {
+  const pos = worldPos ? worldPos.clone() : seal.getHeadWorldPosition();
+  pos.y += 0.55;
+  const projected = pos.project(camera);
+  const sx = (projected.x * 0.5 + 0.5) * window.innerWidth;
+  const sy = (-projected.y * 0.5 + 0.5) * window.innerHeight;
+
+  const bubble = document.createElement('div');
+  bubble.className = 'speech-bubble';
+  bubble.textContent = text;
+  bubble.style.left = `${sx}px`;
+  bubble.style.top = `${sy}px`;
+  speechLayer.appendChild(bubble);
+
+  setTimeout(() => {
+    bubble.remove();
+  }, 1150);
+}
+
+const ui = createSealMailUI(economy, {
+  onJobAccepted: (job) => {
+    audio.playStageBell();
+    showSpeechBubble(`ACCEPTED: ${job.badge.toUpperCase()}!`);
+    if (activeWorld?.id !== 'harbor') switchScene('harbor');
+  },
+  onJobAbandoned: () => {
+    seal.setNoseCargo(null);
+    activeWorld?.boat?.setCargoCount?.(0);
+  },
+  onBoardRefreshed: () => {
+    audio.playMischiefPlink();
+  },
+  onOutfitChanged: (res) => {
+    seal.setOutfits(economy.state.equipped);
+    audio.playTodoChime();
+    const hp = seal.getHeadWorldPosition();
+    particles.spawnStars(hp.x, hp.y, hp.z, 9);
+    showSpeechBubble(res.purchased ? `BOUGHT ${res.item.name.toUpperCase()}!` : `${res.item.name}!`);
+    completeTodo('harbor_tailor');
+  },
+  onProjectBuilt: (proj) => {
+    audio.playAudienceCheer();
+    activeWorld?.refreshProjectVisuals?.();
+    activeWorld?.refreshFarmVisuals?.();
+    particles.spawnConfetti(seal.state.x, seal.state.y + 1.4, seal.state.z, 24);
+    showSpeechBubble(`BUILT ${proj.name.toUpperCase()}!!`);
+  },
+});
+
+const sceneCtx = {
+  seal,
+  audio,
+  particles,
+  showSpeechBubble,
+  completeTodo,
+  cycleSealCoat,
+  toggleSceneLighting,
+  openModal: (tab) => ui.openModal(tab),
+  refreshHud: () => ui.refreshHud(),
+  markPierLaunch: () => {
+    launchedFromPier = true;
+  },
+};
+
 function switchScene(sceneId) {
   if (!SCENE_FACTORIES[sceneId]) return;
   if (activeWorld && activeWorld.id === sceneId) return;
 
-  // Release any held/worn prop back to its home world before switching
   if (activeWorld) {
+    if (activeWorld.boat) activeWorld.boat.piloted = false;
     if (seal.state.heldProp) {
       const p = seal.state.heldProp;
       p.held = false;
@@ -189,9 +266,13 @@ function switchScene(sceneId) {
   launchedFromPier = false;
   applyWorldLighting();
 
+  // Slightly wider default zoom for the expansive Harbor Town!
+  zoomFrustum = sceneId === 'harbor' ? 14.5 : 11.4;
+  updateCameraProjection();
+
   const sp = activeWorld.spawn;
   seal.resetToSpawn(sp.x, sp.y, sp.z, sp.yaw);
-  grabLabelEl.textContent = 'Boop';
+  grabLabelEl.textContent = 'Act';
   subtitleEl.textContent = activeWorld.subtitle;
 
   document.querySelectorAll('.scene-tab').forEach((tab) => {
@@ -201,48 +282,12 @@ function switchScene(sceneId) {
   });
 
   renderTodos();
+  ui.refreshHud();
   particles.spawnStars(sp.x, sp.y + 0.6, sp.z, 8);
 }
 
 // =========================================================
-// 4. FLOATING COMIC SPEECH BUBBLES
-// =========================================================
-const speechLayer = document.getElementById('speech-layer');
-
-function showSpeechBubble(text, worldPos = null) {
-  const pos = worldPos ? worldPos.clone() : seal.getHeadWorldPosition();
-  pos.y += 0.52;
-  const projected = pos.project(camera);
-  const sx = (projected.x * 0.5 + 0.5) * window.innerWidth;
-  const sy = (-projected.y * 0.5 + 0.5) * window.innerHeight;
-
-  const bubble = document.createElement('div');
-  bubble.className = 'speech-bubble';
-  bubble.textContent = text;
-  bubble.style.left = `${sx}px`;
-  bubble.style.top = `${sy}px`;
-  speechLayer.appendChild(bubble);
-
-  setTimeout(() => {
-    bubble.remove();
-  }, 1150);
-}
-
-// Context object passed to scene hooks
-const sceneCtx = {
-  audio,
-  particles,
-  showSpeechBubble,
-  completeTodo,
-  cycleSealCoat,
-  toggleSceneLighting,
-  markPierLaunch: () => {
-    launchedFromPier = true;
-  },
-};
-
-// =========================================================
-// 5. INPUT HANDLING & INTERACTIONS
+// 5. INPUT HANDLING & ACTIONS
 // =========================================================
 const keys = {};
 const welcomeToast = document.getElementById('welcome-toast');
@@ -292,7 +337,6 @@ function triggerBark() {
 
       activeWorld?.onBark?.(seal.state, sceneCtx);
 
-      // Make nearby loose toys hop!
       const s = seal.state;
       activeWorld?.props.forEach((p) => {
         if (p.held) return;
@@ -349,7 +393,6 @@ function triggerGrabOrBoop() {
   flashActionBtn('grab');
   const s = seal.state;
 
-  // Drop currently held mouth toy
   if (s.heldProp) {
     const p = s.heldProp;
     s.heldProp = null;
@@ -362,12 +405,11 @@ function triggerGrabOrBoop() {
     p.vz = Math.cos(s.yaw) * 2.2;
     p.vy = 2.0;
     audio.playMischiefPlink();
-    grabLabelEl.textContent = 'Boop';
+    grabLabelEl.textContent = 'Act';
     return;
   }
 
   const target = findNearestInteractable();
-
   if (target && target.type !== 'prop') {
     activeWorld.onCustomInteract?.(target, sceneCtx);
     return;
@@ -378,7 +420,6 @@ function triggerGrabOrBoop() {
     if (p.wearable) {
       if (s.wornProp === p) return;
       if (s.wornProp) {
-        // Put previous hat gently on the ground
         const old = s.wornProp;
         old.held = false;
         activeWorld.roomGroup.add(old.mesh);
@@ -406,11 +447,8 @@ function triggerGrabOrBoop() {
     particles.spawnHearts(s.x, s.y + 0.65, s.z, 3);
     grabLabelEl.textContent = 'Drop';
 
-    if (p.id.toLowerCase().includes('fibsh')) {
-      showSpeechBubble('GOT FIBSH!');
-    } else if (p.squeaky) {
-      showSpeechBubble('SQUEAK!');
-    }
+    if (p.id.toLowerCase().includes('fibsh')) showSpeechBubble('GOT FIBSH!');
+    else if (p.squeaky) showSpeechBubble('SQUEAK!');
     activeWorld.onPropGrabbed?.(p, sceneCtx);
     return;
   }
@@ -433,13 +471,20 @@ function triggerNamedAction(name) {
     triggerGrabOrBoop();
     return;
   }
+  if (name === 'callCat') {
+    if (activeWorld?.callCompanion) {
+      activeWorld.callCompanion(seal.state, sceneCtx);
+    } else {
+      showSpeechBubble('Visit Harbor Town to hang with Button the Cat! 🐱');
+    }
+    return;
+  }
 
   seal.startAction(name);
   const s = seal.state;
 
-  if (name === 'clap') {
-    particles.spawnHearts(s.x, s.y + 0.65, s.z, 3);
-  } else if (name === 'barrelRoll') {
+  if (name === 'clap') particles.spawnHearts(s.x, s.y + 0.65, s.z, 3);
+  else if (name === 'barrelRoll') {
     audio.playMischiefPlink();
     particles.spawnPuff(s.x, s.y, s.z, 6);
   } else if (name === 'banana') {
@@ -461,10 +506,25 @@ function triggerNamedAction(name) {
 window.addEventListener('keydown', (e) => {
   dismissWelcome();
   const code = e.code;
+
+  if (code === 'Escape' && ui.isOpen()) {
+    ui.closeModal();
+    return;
+  }
+  if (ui.isOpen()) return;
+
   keys[code] = true;
 
   if (code === 'Space') {
     e.preventDefault();
+    if (activeWorld?.boat?.piloted) {
+      // Leap stylishly off the cargo boat straight into the harbor!
+      activeWorld.boat.piloted = false;
+      seal.state.vy = 5.5;
+      seal.state.grounded = false;
+      audio.playJump(false);
+      return;
+    }
     seal.jump({
       onJump: () => {
         audio.playJump(false);
@@ -488,6 +548,10 @@ window.addEventListener('keydown', (e) => {
     triggerBark();
   } else if (code === 'KeyF') {
     triggerGrabOrBoop();
+  } else if (code === 'KeyG') {
+    triggerNamedAction('callCat');
+  } else if (code === 'KeyJ') {
+    ui.openModal('board');
   } else if (code === 'Digit1' || code === 'KeyB') {
     triggerNamedAction('bellySlap');
   } else if (code === 'Digit2' || code === 'KeyC') {
@@ -511,7 +575,7 @@ window.addEventListener('keyup', (e) => {
   keys[e.code] = false;
 });
 
-// Wire up Scene Switcher tabs
+// Wire up HUD buttons
 document.querySelectorAll('.scene-tab').forEach((tab) => {
   tab.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -521,12 +585,41 @@ document.querySelectorAll('.scene-tab').forEach((tab) => {
   });
 });
 
-// Wire up HUD buttons
 document.querySelectorAll('.act-btn').forEach((btn) => {
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     triggerNamedAction(btn.dataset.action);
   });
+});
+
+document.getElementById('btn-board').addEventListener('click', (e) => {
+  e.stopPropagation();
+  dismissWelcome();
+  ui.openModal('board');
+});
+
+document.getElementById('btn-tailor').addEventListener('click', (e) => {
+  e.stopPropagation();
+  dismissWelcome();
+  ui.openModal('tailor');
+});
+
+document.getElementById('btn-projects').addEventListener('click', (e) => {
+  e.stopPropagation();
+  dismissWelcome();
+  ui.openModal('projects');
+});
+
+document.getElementById('btn-next-day').addEventListener('click', (e) => {
+  e.stopPropagation();
+  dismissWelcome();
+  const res = economy.advanceDay();
+  activeWorld?.refreshFarmVisuals?.();
+  ui.refreshHud();
+  audio.playTodoChime();
+  const extra = res.marketBonus > 0 ? ` (+${res.marketBonus} 🐚 market!)` : '';
+  const grown = res.grewCount > 0 ? ` ${res.grewCount} crops ripened!` : '';
+  showSpeechBubble(`GOOD MORNING DAY ${res.day}!${grown}${extra}`);
 });
 
 document.getElementById('btn-coat').addEventListener('click', (e) => {
@@ -546,7 +639,7 @@ document.getElementById('btn-audio').addEventListener('click', (e) => {
   dismissWelcome();
   const nextMuted = audio.setMuted(!audio.isMuted());
   audioEmojiEl.textContent = nextMuted ? '🔇' : '🔊';
-  audioLabelEl.textContent = nextMuted ? 'Muted' : 'Sound On';
+  audioLabelEl.textContent = nextMuted ? 'Muted' : 'Sound';
 });
 
 document.getElementById('btn-todo-toggle').addEventListener('click', (e) => {
@@ -554,10 +647,10 @@ document.getElementById('btn-todo-toggle').addEventListener('click', (e) => {
   todoCardEl.classList.toggle('collapsed');
 });
 
-// Canvas click: pet seal directly or bark!
 const raycaster = new THREE.Raycaster();
 const pointerNDC = new THREE.Vector2();
 renderer.domElement.addEventListener('pointerdown', (e) => {
+  if (ui.isOpen()) return;
   dismissWelcome();
   if (e.button === 2) {
     triggerGrabOrBoop();
@@ -602,7 +695,7 @@ function getSurfaceUnder(x, z, currentY) {
   for (const s of activeWorld.surfaces) {
     if (!s.walkable) continue;
     if (x >= s.minX && x <= s.maxX && z >= s.minZ && z <= s.maxZ) {
-      if (currentY >= s.height - 0.38 && s.height > highest) {
+      if (currentY >= s.height - 0.55 && s.height > highest) {
         highest = s.height;
         surfaceObj = s;
       }
@@ -620,7 +713,7 @@ function resolveSolidCollisions(x, z, y, radius) {
   nz = THREE.MathUtils.clamp(nz, -limit, limit);
 
   for (const s of activeWorld.surfaces) {
-    if (s.walkable && y >= s.height - 0.36) continue;
+    if (s.walkable && y >= s.height - 0.55) continue;
 
     const closestX = THREE.MathUtils.clamp(nx, s.minX, s.maxX);
     const closestZ = THREE.MathUtils.clamp(nz, s.minZ, s.maxZ);
@@ -646,18 +739,15 @@ function resolveSolidCollisions(x, z, y, radius) {
         else nz = s.maxZ + radius;
       }
 
-      if (s.id === 'plant') {
-        activeWorld.triggerPlantSway?.(0.7);
-      }
+      if (s.id === 'plant') activeWorld.triggerPlantSway?.(0.7);
     }
   }
 
   return { x: nx, z: nz };
 }
 
-function updateSealPhysics(dt) {
-  const s = seal.state;
-
+function readMoveInput() {
+  if (ui.isOpen()) return { moveX: 0, moveZ: 0, slide: false };
   let inUp = 0;
   let inRight = 0;
   if (keys['KeyW'] || keys['ArrowUp']) inUp += 1;
@@ -673,18 +763,29 @@ function updateSealPhysics(dt) {
     moveX /= moveLen;
     moveZ /= moveLen;
   }
+  const slide = Boolean(keys['ShiftLeft'] || keys['ShiftRight']);
+  return { moveX, moveZ, slide };
+}
 
-  const wantsSlide = Boolean(keys['ShiftLeft'] || keys['ShiftRight']);
+function updateSealPhysics(dt, moveInput) {
+  const s = seal.state;
+  const { moveX, moveZ, slide: wantsSlide } = moveInput;
+  const moveLen = Math.hypot(moveX, moveZ);
+
+  // When captaining the Puddle Post boat, boat physics control position!
+  if (activeWorld?.boat?.piloted) {
+    return { moveX: 0, moveZ: 0, slide: false };
+  }
 
   if (s.mode === 'barrelRoll') {
-    const rollSpeed = 3.6;
+    const rollSpeed = 3.8;
     s.vx = THREE.MathUtils.lerp(s.vx, s.rollDirX * rollSpeed, 1 - Math.exp(-8 * dt));
     s.vz = THREE.MathUtils.lerp(s.vz, s.rollDirZ * rollSpeed, 1 - Math.exp(-8 * dt));
   } else if (s.mode === 'spin') {
     s.vx *= Math.exp(-6 * dt);
     s.vz *= Math.exp(-6 * dt);
   } else {
-    const maxSpeed = s.inWater ? 4.35 : wantsSlide && s.grounded ? 5.2 : 3.1;
+    const maxSpeed = s.inWater ? 4.6 : wantsSlide && s.grounded ? 5.8 : 3.45;
     const accel = s.inWater ? 6.5 : wantsSlide ? 4.8 : 11.5;
     s.vx = THREE.MathUtils.lerp(s.vx, moveX * maxSpeed, 1 - Math.exp(-accel * dt));
     s.vz = THREE.MathUtils.lerp(s.vz, moveZ * maxSpeed, 1 - Math.exp(-accel * dt));
@@ -710,7 +811,6 @@ function updateSealPhysics(dt) {
   const floatY = under.water ? under.water.surfaceY - 0.16 : -99;
 
   if (isOverOpenWater && s.y <= floatY + 0.14) {
-    // BUOYANT SWIMMING PHYSICS!
     s.inWater = true;
     s.waterLevel = under.water.surfaceY;
     s.grounded = false;
@@ -729,7 +829,6 @@ function updateSealPhysics(dt) {
       }
     }
 
-    // Gentle damped buoyancy toward floatY!
     const depth = floatY - s.y;
     s.vy += (depth * 24.0 - s.vy * 6.5) * dt;
     s.y += s.vy * dt;
@@ -767,7 +866,6 @@ function updateSealPhysics(dt) {
     }
   }
 
-  // Trail particles
   if (s.mode === 'slide' && Math.hypot(s.vx, s.vz) > 2.2 && Math.random() < dt * 14) {
     particles.spawnPuff(s.x - Math.sin(s.yaw) * 0.4, s.y, s.z - Math.cos(s.yaw) * 0.4, 1, 0xfff3c4, 0.5);
   } else if (s.mode === 'barrelRoll' && Math.random() < dt * 12) {
@@ -776,7 +874,7 @@ function updateSealPhysics(dt) {
     particles.spawnBubbles(s.x, s.y + 0.15, s.z, 1);
   }
 
-  return { moveX, moveZ, slide: wantsSlide };
+  return moveInput;
 }
 
 function updatePropPhysics(dt) {
@@ -815,7 +913,6 @@ function updatePropPhysics(dt) {
     p.mesh.position.x += p.vx * dt;
     p.mesh.position.z += p.vz * dt;
 
-    // Props float buoyantly if pushed into water (e.g. beach ball or show ball!)
     const water = getWaterZoneAt(p.mesh.position.x, p.mesh.position.z);
     const surf = getSurfaceUnder(p.mesh.position.x, p.mesh.position.z, p.mesh.position.y);
     const floorY =
@@ -866,8 +963,8 @@ function updatePropPhysics(dt) {
   }
 }
 
-// Boot into the Cozy Bedroom!
-switchScene('bedroom');
+// Launch straight into Harbor Town!
+switchScene('harbor');
 
 // =========================================================
 // 7. MAIN ANIMATION LOOP
@@ -881,9 +978,9 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   elapsed += dt;
 
-  const moveInput = updateSealPhysics(dt);
+  const rawMove = readMoveInput();
+  const animInput = updateSealPhysics(dt, rawMove);
 
-  // Seal curiously glances toward nearest toy when idle!
   let closestToy = null;
   let closestToyDist = 3.2;
   for (const p of activeWorld.props) {
@@ -896,7 +993,7 @@ function animate() {
   }
   seal.state.lookTarget = closestToy;
 
-  seal.updateAnimation(dt, elapsed, moveInput, {
+  seal.updateAnimation(dt, elapsed, animInput, {
     onGallumphStep: () => {
       audio.playGallumphNote();
       particles.spawnPuff(seal.state.x, seal.state.y, seal.state.z, 2, 0xfff8ec, 0.45);
@@ -927,10 +1024,9 @@ function animate() {
   });
 
   updatePropPhysics(dt);
-  activeWorld.update(dt, elapsed, seal.state, sceneCtx);
+  activeWorld.update(dt, elapsed, seal.state, sceneCtx, rawMove);
   particles.update(dt);
 
-  // Context prompt
   if (seal.state.heldProp) {
     contextPillEl.textContent = `Carrying ${seal.state.heldProp.name} — Press F to drop`;
     contextPillEl.classList.remove('hidden');
@@ -944,13 +1040,16 @@ function animate() {
     }
   }
 
-  // Smooth isometric camera follow
-  const desiredFocusX = THREE.MathUtils.clamp(seal.state.x * 0.42, -2.2, 2.2);
+  // Smooth isometric camera follow (wider pan for Harbor Town!)
+  const isHarbor = activeWorld.id === 'harbor';
+  const followRatio = isHarbor ? 0.85 : 0.42;
+  const maxPan = isHarbor ? 10.5 : 2.2;
+  const desiredFocusX = THREE.MathUtils.clamp(seal.state.x * followRatio, -maxPan, maxPan);
   const desiredFocusY = 0.55 + seal.state.y * 0.25;
-  const desiredFocusZ = THREE.MathUtils.clamp(seal.state.z * 0.42, -2.2, 2.2);
-  cameraFocus.x = THREE.MathUtils.lerp(cameraFocus.x, desiredFocusX, 1 - Math.exp(-3.8 * dt));
-  cameraFocus.y = THREE.MathUtils.lerp(cameraFocus.y, desiredFocusY, 1 - Math.exp(-3.8 * dt));
-  cameraFocus.z = THREE.MathUtils.lerp(cameraFocus.z, desiredFocusZ, 1 - Math.exp(-3.8 * dt));
+  const desiredFocusZ = THREE.MathUtils.clamp(seal.state.z * followRatio, -maxPan, maxPan);
+  cameraFocus.x = THREE.MathUtils.lerp(cameraFocus.x, desiredFocusX, 1 - Math.exp(-4.5 * dt));
+  cameraFocus.y = THREE.MathUtils.lerp(cameraFocus.y, desiredFocusY, 1 - Math.exp(-4.5 * dt));
+  cameraFocus.z = THREE.MathUtils.lerp(cameraFocus.z, desiredFocusZ, 1 - Math.exp(-4.5 * dt));
   camera.position.copy(cameraFocus).add(ISO_OFFSET);
   camera.lookAt(cameraFocus);
 

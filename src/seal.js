@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getSoftToonGradient, makeGlossy } from './materials.js';
+import { buildNoseCargoMesh, buildOutfitMesh } from './outfits.js';
 
 export const SEAL_COATS = [
   {
@@ -848,7 +849,7 @@ export function createSeal(scene) {
     blushCheeks.push(blush);
   }
 
-  // Sockets for carrying toys in mouth & wearing hats (Paper Crown / Life Ring!)
+  // Sockets for carrying toys in mouth, nose-balancing sushi/mail, and Tailor outfits!
   const mouthSocket = new THREE.Group();
   mouthSocket.position.set(0, -0.08, 0.34);
   faceGroup.add(mouthSocket);
@@ -857,6 +858,36 @@ export function createSeal(scene) {
   hatSocket.position.set(0, 0.285, 0.01);
   hatSocket.rotation.z = -0.07;
   faceGroup.add(hatSocket);
+
+  const eyewearSocket = new THREE.Group();
+  eyewearSocket.position.set(0, 0.052, 0.236);
+  faceGroup.add(eyewearSocket);
+
+  const noseSocket = new THREE.Group();
+  noseSocket.position.set(0, 0.055, 0.32);
+  faceGroup.add(noseSocket);
+
+  const neckSocket = new THREE.Group();
+  neckSocket.position.set(0, -0.02, 0.35);
+  chestBone.add(neckSocket);
+
+  const outfitHatGroup = new THREE.Group();
+  hatSocket.add(outfitHatGroup);
+
+  function setOutfits(equipped = {}) {
+    outfitHatGroup.clear();
+    eyewearSocket.clear();
+    neckSocket.clear();
+    if (equipped.hat) outfitHatGroup.add(buildOutfitMesh(equipped.hat));
+    if (equipped.eyewear) eyewearSocket.add(buildOutfitMesh(equipped.eyewear));
+    if (equipped.neck) neckSocket.add(buildOutfitMesh(equipped.neck));
+  }
+
+  function setNoseCargo(cargo) {
+    noseSocket.clear();
+    if (!cargo) return;
+    noseSocket.add(buildNoseCargoMesh(cargo.kind, cargo.color));
+  }
 
   // =========================================================
   // COAT SWITCHER
@@ -1080,7 +1111,13 @@ export function createSeal(scene) {
     state.heldProp = null;
     state.wornProp = null;
     mouthSocket.clear();
-    hatSocket.clear();
+    noseSocket.clear();
+    // Preserve persistent Tailor outfits in outfitHatGroup; clear scene-local props only!
+    for (let i = hatSocket.children.length - 1; i >= 0; i--) {
+      if (hatSocket.children[i] !== outfitHatGroup) {
+        hatSocket.remove(hatSocket.children[i]);
+      }
+    }
   }
 
   // =========================================================
@@ -1644,6 +1681,11 @@ export function createSeal(scene) {
     state,
     mouthSocket,
     hatSocket,
+    eyewearSocket,
+    neckSocket,
+    noseSocket,
+    setOutfits,
+    setNoseCargo,
     applyCoat,
     cycleCoat: () => applyCoat(coatIndex + 1),
     startAction,

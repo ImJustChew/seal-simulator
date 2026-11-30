@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Untitled Seal Simulator</title>
+    <title>Seal Mail — Harbor Town &amp; Seal Simulator</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -17,50 +17,83 @@
     <!-- Floating speech bubbles & 2D comic overlays -->
     <div id="speech-layer"></div>
 
-    <!-- Top-left title & Scene Postcard Switcher -->
+    <!-- Top-left title, Shells Economy & Scene Switcher -->
     <header class="hud-top-left">
       <div class="title-card">
         <div class="title-row">
           <span class="seal-icon" aria-hidden="true">🦭</span>
-          <div>
-            <h1>Untitled Seal Simulator</h1>
+          <div class="title-copy">
+            <div class="title-headline">
+              <h1>Seal Mail</h1>
+              <div class="wallet-badges">
+                <span class="wallet-pill" title="Shells earned from deliveries, sushi &amp; farming">
+                  🐚 <strong id="shells-count">45</strong>
+                </span>
+                <span class="day-pill" id="day-count">Day 1</span>
+              </div>
+            </div>
             <p class="subtitle" id="scene-subtitle">
-              It is a lovely morning in the bedroom, and you are a very round seal.
+              Deliver letters, serve nose-balanced sushi, farm crops &amp; sail the Puddle Post!
             </p>
           </div>
         </div>
         <div class="scene-tabs" id="scene-tabs" role="tablist" aria-label="Choose scene">
-          <button class="scene-tab active" data-scene="bedroom" role="tab" aria-selected="true">
+          <button class="scene-tab active" data-scene="harbor" role="tab" aria-selected="true">
+            <span>📮</span> Harbor Town
+          </button>
+          <button class="scene-tab" data-scene="bedroom" role="tab" aria-selected="false">
             <span>🛏️</span> Bedroom
           </button>
           <button class="scene-tab" data-scene="beach" role="tab" aria-selected="false">
-            <span>🏖️</span> Sunny Beach
+            <span>🏖️</span> Beach
           </button>
           <button class="scene-tab" data-scene="aquarium" role="tab" aria-selected="false">
-            <span>🎪</span> Aquarium Show
+            <span>🎪</span> Aquarium
           </button>
         </div>
       </div>
+
+      <!-- Active Mail / Freight / Sushi Job Tracker -->
+      <div id="active-job-banner" class="active-job-banner hidden">
+        <span>✨</span>
+        <span id="active-job-text"></span>
+      </div>
     </header>
 
-    <!-- Top-right utility buttons & To-Do notebook -->
+    <!-- Top-right Town Buttons & To-Do Notebook -->
     <aside class="hud-top-right">
       <div class="top-controls">
+        <button id="btn-board" class="pill-btn accent-btn" title="Open Post Office Mail &amp; Freight Board (J)">
+          <span class="btn-emoji">📮</span>
+          <span>Mail Board</span>
+        </button>
+        <button id="btn-tailor" class="pill-btn" title="Open Button &amp; Flipper Tailor Shop">
+          <span class="btn-emoji">👒</span>
+          <span>Tailor</span>
+        </button>
+        <button id="btn-projects" class="pill-btn" title="Build Harbor Town Projects">
+          <span class="btn-emoji">🏗️</span>
+          <span>Build</span>
+        </button>
+        <button id="btn-next-day" class="pill-btn" title="Sleep until next morning to grow watered crops">
+          <span class="btn-emoji">🌅</span>
+          <span>Next Day</span>
+        </button>
         <button id="btn-coat" class="pill-btn" title="Change seal fur coat (M)">
           <span class="btn-emoji">🎨</span>
           <span id="coat-label">Baby Harp</span>
         </button>
-        <button id="btn-lamp" class="pill-btn" title="Toggle cozy bedside lamp (L)">
+        <button id="btn-lamp" class="pill-btn" title="Toggle time / lighting mode (L)">
           <span class="btn-emoji">💡</span>
-          <span id="lamp-label">Morning</span>
+          <span id="lamp-label">Harbor Day</span>
         </button>
-        <button id="btn-audio" class="pill-btn" title="Toggle reactive piano & seal sounds">
+        <button id="btn-audio" class="pill-btn" title="Toggle reactive piano &amp; seal sounds">
           <span id="audio-emoji" class="btn-emoji">🔊</span>
-          <span id="audio-label">Sound On</span>
+          <span id="audio-label">Sound</span>
         </button>
         <button id="btn-todo-toggle" class="pill-btn" title="Toggle Seal To-Do List">
           <span class="btn-emoji">📝</span>
-          <span id="todo-count">0/8</span>
+          <span id="todo-count">0/6</span>
         </button>
       </div>
 
@@ -80,7 +113,7 @@
     <footer class="hud-bottom">
       <div class="action-dock">
         <div class="move-hint">
-          <kbd>WASD</kbd><span>Gallumph</span>
+          <kbd>WASD</kbd><span>Move/Sail</span>
           <kbd>Shift</kbd><span>Slide</span>
           <kbd>Space</kbd><span>Jump</span>
         </div>
@@ -91,10 +124,15 @@
             <span class="act-name">Arf!</span>
             <kbd>E</kbd>
           </button>
-          <button class="act-btn" data-action="grab" title="Grab / Boop / Drop (F)">
+          <button class="act-btn" data-action="grab" title="Interact / Grab / Board Boat (F)">
             <span class="act-icon">🐟</span>
-            <span class="act-name" id="grab-label">Boop</span>
+            <span class="act-name" id="grab-label">Act</span>
             <kbd>F</kbd>
+          </button>
+          <button class="act-btn" data-action="callCat" title="Call Calico Cat Companion (G)">
+            <span class="act-icon">🐱</span>
+            <span class="act-name">Call Cat</span>
+            <kbd>G</kbd>
           </button>
           <button class="act-btn" data-action="bellySlap" title="Iconic Belly Slap (1)">
             <span class="act-icon">🥁</span>
@@ -130,9 +168,25 @@
       </div>
     </footer>
 
-    <!-- Start / Audio Unlock gentle banner (dismisses automatically on first input) -->
+    <!-- Storybook Paper Modal for Mail Board, Tailor & Town Projects -->
+    <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="modal-title">📮 Post Office</h2>
+          <div class="modal-tabs">
+            <button class="modal-tab-btn active" data-modal-tab="board">📮 Mail Board</button>
+            <button class="modal-tab-btn" data-modal-tab="tailor">👒 Tailor</button>
+            <button class="modal-tab-btn" data-modal-tab="projects">🏗️ Build</button>
+          </div>
+          <button id="modal-close" class="modal-close" aria-label="Close">✕</button>
+        </div>
+        <div id="modal-body" class="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- Start / Audio Unlock gentle banner -->
     <div id="welcome-toast" class="welcome-toast">
-      Click anywhere or press any key to wake up the piano &amp; start sealing around 🦭
+      Welcome to Seal Mail! Visit the Post Office board (F) or hop aboard the Puddle Post boat ⛵
     </div>
 
     <script type="module" src="/src/main.js"></script>
